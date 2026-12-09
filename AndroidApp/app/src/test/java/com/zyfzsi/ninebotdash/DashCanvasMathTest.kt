@@ -491,6 +491,16 @@ class DashCanvasMathTest {
     }
 
     @Test
+    fun rideDashNitroHazardSlantDiffersPerGear() {
+        val gears = listOf("A", "E", "D", "S", "4", "X1", "X2", "R", "N")
+        val slants = gears.map { rdNitroSlantK(it) }
+        assertTrue("every gear must be more slanted than 45°", slants.all { it > 1.0 })
+        assertEquals(gears.size.toLong(), slants.distinct().size.toLong())
+        assertEquals(1.34, rdNitroSlantK("1"), 1e-9)
+        assertEquals(1.50, rdNitroSlantK(""), 1e-9)
+    }
+
+    @Test
     fun parkedFrameGateIncludesPowerStateAndWeatherTemperature() {
         val gate = DashboardFrameGate()
         val base = TelemetrySnapshot(

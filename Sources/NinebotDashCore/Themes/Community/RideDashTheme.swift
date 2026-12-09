@@ -412,6 +412,7 @@ private func rdHexWave(
     h: Double,
     phase: Double,
     strength: Double,
+    band: Double,
     color: DashColor
 ) {
     if strength <= 0.006 {
@@ -444,8 +445,8 @@ private func rdHexWave(
             let dist = major * 0.9604 + minor * 0.3978
             let tail = dRem(phase - dist / 230.0 + 20.0, 1.0)
             var glow = 0.0
-            if tail < 0.34 {
-                glow = (1.0 - tail / 0.34) * strength
+            if tail < band {
+                glow = (1.0 - tail / band) * strength
             }
             if glow > 0.025 {
                 let seed = row * 37 + col * 11
@@ -776,8 +777,8 @@ private func rdLeftBlock(
     )
     if strLen(voltText) > 0 {
         canvas.drawText(
-            text: voltText, x: 173.0, y: 110.5,
-            size: 10.0, weight: DashFontWeight.bold, color: pal.orangeDim,
+            text: voltText, x: 171.0, y: 109.5,
+            size: 15.0, weight: DashFontWeight.heavy, color: pal.orangeDim,
             align: DashTextAlign.left, kern: 0.4
         )
     }
@@ -799,16 +800,19 @@ private func rdLeftBlock(
         canvas.fillRect(rect: DashRect(x: 0.0, y: 199.2 - ph, width: 5.0, height: ph), color: pal.orange)
     }
 
-    // 电量百分比（自绘数字）
+    // 电量百分比（自绘数字）：满电 100 需要三格，整组右移一格避免压到「功率」标签。
     let u = 0.635
     let top = 124.2
     if hasPct {
+        let shown = iClamp(pct, 0, 100)
+        let wide = shown >= 100
+        let shiftX = wide ? rdAdvance * u : 0.0
         rdDrawIntGroup(
-            canvas: canvas, value: pct, cells: 2, rightX: 129.4, top: top, u: u,
+            canvas: canvas, value: shown, cells: wide ? 3 : 2, rightX: 129.4 + shiftX, top: top, u: u,
             bright: pal.orange, ghost: withAlpha(pal.orange, 0.16), scan: withAlpha(pal.bg, 0.26)
         )
         canvas.drawText(
-            text: "%", x: 136.9, y: 172.5,
+            text: "%", x: 136.9 + shiftX, y: 172.5,
             size: 26.0, weight: DashFontWeight.heavy, color: pal.orange,
             align: DashTextAlign.left, skew: -0.20
         )
@@ -1449,7 +1453,14 @@ public func drawRideDashTheme(
     let parked = !powerOn || gearParked
     let powerMoving = dAbs(s.speedKmh) >= 0.3 && !parked
     let regenTarget = powerMoving ? dClamp(ctx.fx.loadRegenFrac * 1.35, 0.0, 1.0) : 0.0
-    let outputTarget = powerMoving ? dClamp(ctx.fx.loadOutFrac * 0.62, 0.0, 0.62) : 0.0
+    // 加速涟漪：只要在输出就给出可见下限，整体仍明显弱于回收波。
+    var outputTarget = 0.0
+    if powerMoving {
+        let outFrac = dClamp(ctx.fx.loadOutFrac, 0.0, 1.0)
+        if outFrac > 0.02 {
+            outputTarget = dClamp(0.22 + outFrac * 0.26, 0.0, 0.48)
+        }
+    }
     if ctx.fx.didSnap {
         rdState.hexRegenMix = regenTarget
         rdState.hexOutputMix = outputTarget
@@ -1517,15 +1528,15 @@ public func drawRideDashTheme(
         canvas.translate(dx: gx0, dy: gy0)
         rdHexGrid(canvas: canvas, w: gw, h: gh, line: pal.hexLine, accent: withAlpha(pal.hexFill, 0.0), accentFill: withAlpha(pal.hexAccentFill, 0.0))
         // 不再保留永久高亮的固定蜂巢块：全部底格都参与连续的径向相位波。
-        rdHexWave(canvas: canvas, w: gw, h: gh, phase: rdState.hexPhase * 0.62 + 0.37, strength: 0.18, color: pal.purple)
-        // 输出：橙色弱波；回收：绿色强波；换挡：新档位颜色的快速扩散波。
-        rdHexWave(canvas: canvas, w: gw, h: gh, phase: rdState.hexPhase, strength: rdState.hexOutputMix, color: pal.orange)
-        rdHexWave(canvas: canvas, w: gw, h: gh, phase: rdState.hexPhase + 0.18, strength: rdState.hexRegenMix, color: pal.green)
+        rdHexWave(canvas: canvas, w: gw, h: gh, phase: rdState.hexPhase * 0.62 + 0.37, strength: 0.42, band: 0.34, color: pal.purple)
+        // 输出：橙色涟漪向外扩散（克制）；回收：绿色强波；换挡：新档位颜色的快速扩散波。
+        rdHexWave(canvas: canvas, w: gw, h: gh, phase: rdState.hexPhase, strength: rdState.hexOutputMix, band: 0.22, color: pal.orange)
+        rdHexWave(canvas: canvas, w: gw, h: gh, phase: rdState.hexPhase + 0.18, strength: rdState.hexRegenMix, band: 0.34, color: pal.green)
         let hexShiftT = ctx.fx.gearShiftElapsedSec
         if hexShiftT >= 0.0 && hexShiftT < 0.95 && strLen(ctx.fx.activeGearLabel) > 0 {
             let shiftGear = rdResolveGear(label: ctx.fx.activeGearLabel)
             let shiftStrength = dClamp(1.0 - hexShiftT / 0.95, 0.0, 1.0) * 0.95
-            rdHexWave(canvas: canvas, w: gw, h: gh, phase: 0.08 + hexShiftT * 1.85, strength: shiftStrength, color: shiftGear.primary)
+            rdHexWave(canvas: canvas, w: gw, h: gh, phase: 0.08 + hexShiftT * 1.85, strength: shiftStrength, band: 0.34, color: shiftGear.primary)
         }
         canvas.restore()
         canvas.fillRect(rect: DashRect(x: gx0, y: lay.bandTopY, width: gw, height: 1.7), color: withAlpha(pal.orange, 0.45))
@@ -2324,22 +2335,24 @@ private func rdNitroBand(
     gw: Double,
     now: Double,
     top: Bool,
-    mix: Double
+    mix: Double,
+    slantK: Double
 ) {
     let bandBg = withAlpha(rgba(238.0, 180.0, 54.0), mix)
     let ink = withAlpha(rgba(42.0, 14.0, 0.0), mix)
     canvas.fillRect(rect: DashRect(x: gx0, y: y, width: gw, height: h), color: bandBg)
 
-    // 45° 黑色斜纹（周期 21.2、条宽 8.7），文字底板会盖住字位上的条纹
+    // 黑色斜纹（周期 21.2、条宽 8.7），斜度由档位决定：slantK = 1.0 为 45°，越大越歪。
     let period = 21.2
     let stripeW = 8.7
-    var sx = gx0 - h
-    while sx < gx0 + gw + h {
+    let slant = h * slantK
+    var sx = gx0 - slant
+    while sx < gx0 + gw {
         let p = DashPath()
         p.moveTo(sx, y + h)
         p.lineTo(sx + stripeW, y + h)
-        p.lineTo(sx + stripeW + h, y)
-        p.lineTo(sx + h, y)
+        p.lineTo(sx + stripeW + slant, y)
+        p.lineTo(sx + slant, y)
         p.close()
         canvas.fillPath(path: p, color: ink)
         sx += period
@@ -2380,6 +2393,38 @@ private func rdNitroBand(
     }
 }
 
+/// 氮气警戒线斜度：每个档位进入氮气时歪的程度不同（1.0 = 45°，全部大于 1 表示比原型更歪）。
+func rdNitroSlantK(label: String) -> Double {
+    if label == "A" {
+        return 1.22
+    }
+    if label == "E" || label == "1" {
+        return 1.34
+    }
+    if label == "D" || label == "2" {
+        return 1.50
+    }
+    if label == "S" || label == "3" {
+        return 1.68
+    }
+    if label == "4" {
+        return 1.86
+    }
+    if label == "X1" {
+        return 1.60
+    }
+    if label == "X2" {
+        return 1.78
+    }
+    if label == "R" {
+        return 1.42
+    }
+    if label == "N" {
+        return 1.26
+    }
+    return 1.50
+}
+
 public func drawRideDashNitroEffect(canvas: DashCanvas, ctx: NitroEffectContext) {
     let mix = dClamp(ctx.fx.activeMix, 0.0, 1.0)
     if mix <= 0.006 {
@@ -2413,17 +2458,41 @@ public func drawRideDashNitroEffect(canvas: DashCanvas, ctx: NitroEffectContext)
     rdHexGrid(
         canvas: canvas, w: gw, h: gh,
         line: rgba(190.0, 140.0, 255.0, 0.23 * mix),
-        accent: rgba(190.0, 140.0, 255.0, 0.16 * mix),
-        accentFill: withAlpha(pal.orange, 0.06 * mix)
+        accent: rgba(190.0, 140.0, 255.0, 0.0),
+        accentFill: withAlpha(pal.orange, 0.0)
+    )
+    // 氮气期间明显的蜂巢扩散：亮黄快波 + 紫色慢波，全部底格参与，无固定高亮块。
+    let waveT = ctx.fx.effectTime
+    rdHexWave(
+        canvas: canvas, w: gw, h: gh,
+        phase: waveT * 1.75 + 0.12, strength: 0.95 * mix, band: 0.36,
+        color: rgba(255.0, 198.0, 74.0)
+    )
+    rdHexWave(
+        canvas: canvas, w: gw, h: gh,
+        phase: waveT * 1.12 + 0.55, strength: 0.55 * mix, band: 0.30,
+        color: rgba(198.0, 150.0, 255.0)
     )
     canvas.restore()
 
-    rdNitroBand(canvas: canvas, y: 20.0, h: 87.0, gx0: gx0, gw: gw, now: now, top: true, mix: mix)
-    rdNitroBand(canvas: canvas, y: 394.2, h: 77.5, gx0: gx0, gw: gw, now: now, top: false, mix: mix)
+    var gearLabel = ""
+    if ctx.s.vehicleGear.hasData {
+        gearLabel = ctx.s.vehicleGear.label
+    }
+    let slantK = rdNitroSlantK(label: gearLabel)
+    rdNitroBand(canvas: canvas, y: 20.0, h: 87.0, gx0: gx0, gw: gw, now: now, top: true, mix: mix, slantK: slantK)
+    rdNitroBand(canvas: canvas, y: 394.2, h: 77.5, gx0: gx0, gw: gw, now: now, top: false, mix: mix, slantK: slantK)
 
-    // 巨型切角车速（幽灵零补位）
+    // 巨型切角车速（幽灵零补位）：从主界面车速位置与字号连续放大到氮气尺寸，退场时连续缩回。
+    let zoomRaw = dClamp(ctx.fx.effectTime / 0.62, 0.0, 1.0)
+    let zoomInv = 1.0 - zoomRaw
+    let zoomEased = 1.0 - zoomInv * zoomInv * zoomInv
+    let zoomK = dMin(zoomEased, mix)
+    let drift = dClamp((ctx.fx.effectTime - 0.62) / 2.6, 0.0, 1.0) * 0.025
+    let speedU = dLerp(1.5621, 2.331, zoomK) * (1.0 + drift * zoomK)
     rdDrawIntGroup(
-        canvas: canvas, value: speedInt, cells: 3, rightX: 592.4, top: 111.7, u: 2.331,
+        canvas: canvas, value: speedInt, cells: 3,
+        rightX: dLerp(536.0, 592.4, zoomK), top: dLerp(110.0, 111.7, zoomK), u: speedU,
         bright: pal.white, ghost: mixColor(bg, pal.white, 0.10), scan: withAlpha(bg, 0.30)
     )
     canvas.drawText(
