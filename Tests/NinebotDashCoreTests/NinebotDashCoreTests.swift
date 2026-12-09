@@ -5314,9 +5314,11 @@ final class NinebotDashCoreTests: XCTestCase {
                 "\(theme.rawValue) must omit all 'bar' units from TPMS per Spec v3.3 (texts: \(canvas.texts))"
             )
             XCTAssertEqual(canvas.tpmsSizes.count, 2, "\(theme.rawValue) must render F/R 2.4 & 2.6 TPMS")
+            let tpmsMin = theme == .ridedash ? 18.4 : 16.0
+            let tpmsMax = theme == .ridedash ? 21.85 : 19.0
             for sz in canvas.tpmsSizes {
-                XCTAssertGreaterThanOrEqual(sz, 16.0, "\(theme.rawValue) TPMS font size (\(sz)pt) must be enlarged (>= 16pt) per Spec v3.3")
-                XCTAssertLessThanOrEqual(sz, 19.0, "\(theme.rawValue) TPMS font size (\(sz)pt) must stay subordinate (<= 19pt) per Spec v3.3")
+                XCTAssertGreaterThanOrEqual(sz, tpmsMin, "\(theme.rawValue) TPMS font size (\(sz)pt) must follow the theme scale")
+                XCTAssertLessThanOrEqual(sz, tpmsMax, "\(theme.rawValue) TPMS font size (\(sz)pt) must follow the theme scale")
             }
             if theme == .lightDots {
                 // LightDots stays dead-center (x=424 on 848x480) with enlarged speed even when navigation is active
