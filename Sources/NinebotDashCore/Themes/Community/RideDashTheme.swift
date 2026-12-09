@@ -244,10 +244,8 @@ private struct RdLayout {
     let alertTopH: Double
 }
 
-private func rdLayout(sp: DashScreenProfile) -> RdLayout {
-    let ws = dMax(0.25, sp.width / 848.0)
-    let hs = dMax(0.25, sp.height / 480.0)
-    let topShift = sp.topInset / hs
+private func rdLayout(sp: DashScreenProfile, uni: Double, offX: Double, offY: Double) -> RdLayout {
+    let topShift = (sp.topInset - offY) / uni
 
     var reflow = false
     var keepX0 = 642.0
@@ -255,8 +253,8 @@ private func rdLayout(sp: DashScreenProfile) -> RdLayout {
     if sp.floatingAnchor == KeepoutAnchor.topRight {
         if let fk = sp.floatingKeepout {
             reflow = true
-            keepX0 = fk.minX / ws
-            keepY1 = fk.maxY / hs
+            keepX0 = (fk.minX - offX) / uni
+            keepY1 = (fk.maxY - offY) / uni
         }
     }
 
@@ -1108,8 +1106,8 @@ private func rdSyncOverlay(canvas: DashCanvas, pal: RdPalette, pct: Double, rele
 
 // MARK: - 驻车覆盖层
 
-private func rdParkOverlay(canvas: DashCanvas, pal: RdPalette) {
-    canvas.fillRect(rect: DashRect(x: 0.0, y: 0.0, width: 848.0, height: 480.0), color: rgba(8.0, 3.0, 14.0, 0.58))
+private func rdParkOverlay(canvas: DashCanvas, pal: RdPalette, gx0: Double, gy0: Double, gw: Double, gh: Double) {
+    canvas.fillRect(rect: DashRect(x: gx0, y: gy0, width: gw, height: gh), color: rgba(8.0, 3.0, 14.0, 0.58))
 
     // 顶部「駐車 PARK」标签
     let tag = DashRect(x: 363.0, y: 50.0, width: 116.0, height: 25.0)
@@ -1154,13 +1152,20 @@ private func rdAlertScene(
     pal: RdPalette,
     speed: Int,
     overload: Bool,
-    now: Double
+    now: Double,
+    gx0: Double,
+    gy0: Double,
+    gw: Double,
+    gh: Double
 ) {
     let bg = overload ? rgba(33.0, 6.0, 49.0) : rgba(47.0, 1.0, 12.0)
     let line = overload ? rgba(190.0, 140.0, 255.0, 0.16) : rgba(255.0, 84.0, 84.0, 0.14)
     let fill = overload ? rgba(190.0, 140.0, 255.0, 0.13) : rgba(255.0, 84.0, 84.0, 0.11)
-    canvas.fillRect(rect: DashRect(x: 0.0, y: 0.0, width: 848.0, height: 480.0), color: bg)
-    rdHexGrid(canvas: canvas, w: 848.0, h: 480.0, line: line, accent: fill, accentFill: withAlpha(pal.orange, 0.06))
+    canvas.fillRect(rect: DashRect(x: gx0, y: gy0, width: gw, height: gh), color: bg)
+    canvas.save()
+    canvas.translate(dx: gx0, dy: gy0)
+    rdHexGrid(canvas: canvas, w: gw, h: gh, line: line, accent: fill, accentFill: withAlpha(pal.orange, 0.06))
+    canvas.restore()
 
     let bandText = overload ? rgba(205.0, 157.0, 50.0) : rgba(207.0, 158.0, 46.0)
     let rowA = overload ? "警告  超載  警告  超載  " : "警告  暴走  功率極限  "
@@ -1169,9 +1174,9 @@ private func rdAlertScene(
     // 顶部警示带
     let topY = lay.alertTopY
     let topH = lay.alertTopH
-    canvas.fillRect(rect: DashRect(x: 0.0, y: topY, width: 848.0, height: topH), color: rgba(0.0, 0.0, 0.0, 0.34))
-    rdHazardBand(canvas: canvas, x: 0.0, y: topY, w: 848.0, h: 9.0, color: withAlpha(pal.orange, 0.55), period: 22.4, stripe: 10.7)
-    rdHazardBand(canvas: canvas, x: 0.0, y: topY + topH - 9.0, w: 848.0, h: 9.0, color: withAlpha(pal.orange, 0.55), period: 22.4, stripe: 10.7)
+    canvas.fillRect(rect: DashRect(x: gx0, y: topY, width: gw, height: topH), color: rgba(0.0, 0.0, 0.0, 0.34))
+    rdHazardBand(canvas: canvas, x: gx0, y: topY, w: gw, h: 9.0, color: withAlpha(pal.orange, 0.55), period: 22.4, stripe: 10.7)
+    rdHazardBand(canvas: canvas, x: gx0, y: topY + topH - 9.0, w: gw, h: 9.0, color: withAlpha(pal.orange, 0.55), period: 22.4, stripe: 10.7)
     let rowSize = dMax(16.0, (topH - 22.0) * 0.42)
     let periodA = toDouble(strLen(rowA)) * rowSize * 0.92
     let periodB = toDouble(strLen(rowB)) * rowSize * 0.92
@@ -1191,9 +1196,9 @@ private func rdAlertScene(
     // 底部警示带
     let botY = 394.2
     let botH = 77.5
-    canvas.fillRect(rect: DashRect(x: 0.0, y: botY, width: 848.0, height: botH), color: rgba(0.0, 0.0, 0.0, 0.34))
-    rdHazardBand(canvas: canvas, x: 0.0, y: botY, w: 848.0, h: 9.0, color: withAlpha(pal.orange, 0.55), period: 22.4, stripe: 10.7)
-    rdHazardBand(canvas: canvas, x: 0.0, y: botY + botH - 9.0, w: 848.0, h: 9.0, color: withAlpha(pal.orange, 0.55), period: 22.4, stripe: 10.7)
+    canvas.fillRect(rect: DashRect(x: gx0, y: botY, width: gw, height: botH), color: rgba(0.0, 0.0, 0.0, 0.34))
+    rdHazardBand(canvas: canvas, x: gx0, y: botY, w: gw, h: 9.0, color: withAlpha(pal.orange, 0.55), period: 22.4, stripe: 10.7)
+    rdHazardBand(canvas: canvas, x: gx0, y: botY + botH - 9.0, w: gw, h: 9.0, color: withAlpha(pal.orange, 0.55), period: 22.4, stripe: 10.7)
     let bSize = 26.0
     let periodC = toDouble(strLen(rowA)) * bSize * 0.92
     let periodD = toDouble(strLen(rowB)) * bSize * 0.92
@@ -1257,7 +1262,16 @@ public func drawRideDashTheme(
     let tpal = rdThemePalette()
     let stage = resolveResponsiveStage(ctx: ctx, policy: UpperLayoutPolicy.expandHeroWhenNoNav)
     let sp = ctx.screen
-    let lay = rdLayout(sp: sp)
+    let ws = dMax(0.25, sp.width / 848.0)
+    let hs = dMax(0.25, sp.height / 480.0)
+    let uni = dMin(ws, hs)
+    let offX = (sp.width - 848.0 * uni) * 0.5
+    let offY = (sp.height - 480.0 * uni) * 0.5
+    let gx0 = -offX / uni
+    let gy0 = -offY / uni
+    let gw = sp.width / uni
+    let gh = sp.height / uni
+    let lay = rdLayout(sp: sp, uni: uni, offX: offX, offY: offY)
     let now = ctx.now
 
     var powerOn = true
@@ -1313,15 +1327,19 @@ public func drawRideDashTheme(
 
     canvas.save()
     canvas.clipOutKeepouts()
-    canvas.scale(sx: dMax(0.25, sp.width / 848.0), sy: dMax(0.25, sp.height / 480.0))
+    canvas.translate(dx: offX, dy: offY)
+    canvas.scale(sx: uni, sy: uni)
 
     if overload || warn {
-        rdAlertScene(canvas: canvas, lay: lay, pal: pal, speed: speedInt, overload: overload, now: now)
+        rdAlertScene(canvas: canvas, lay: lay, pal: pal, speed: speedInt, overload: overload, now: now, gx0: gx0, gy0: gy0, gw: gw, gh: gh)
     } else {
-        rdHexGrid(canvas: canvas, w: 848.0, h: 480.0, line: pal.hexLine, accent: pal.hexFill, accentFill: pal.hexAccentFill)
-        canvas.fillRect(rect: DashRect(x: 0.0, y: lay.bandTopY, width: 848.0, height: 1.7), color: withAlpha(pal.orange, 0.45))
-        rdHazardBand(canvas: canvas, x: 0.0, y: lay.bandTopY + 3.2, w: 848.0, h: 13.0, color: pal.band, period: 22.4, stripe: 10.7)
-        rdHazardBand(canvas: canvas, x: 0.0, y: 405.0, w: 848.0, h: 7.5, color: pal.band, period: 22.4, stripe: 10.7)
+        canvas.save()
+        canvas.translate(dx: gx0, dy: gy0)
+        rdHexGrid(canvas: canvas, w: gw, h: gh, line: pal.hexLine, accent: pal.hexFill, accentFill: pal.hexAccentFill)
+        canvas.restore()
+        canvas.fillRect(rect: DashRect(x: gx0, y: lay.bandTopY, width: gw, height: 1.7), color: withAlpha(pal.orange, 0.45))
+        rdHazardBand(canvas: canvas, x: gx0, y: lay.bandTopY + 3.2, w: gw, h: 13.0, color: pal.band, period: 22.4, stripe: 10.7)
+        rdHazardBand(canvas: canvas, x: gx0, y: 405.0, w: gw, h: 7.5, color: pal.band, period: 22.4, stripe: 10.7)
 
         // 状态行
         var signalLevel = 0
@@ -1402,7 +1420,7 @@ public func drawRideDashTheme(
             rdSyncOverlay(canvas: canvas, pal: pal, pct: syncPct, releasing: syncRelease)
         }
         if parked {
-            rdParkOverlay(canvas: canvas, pal: pal)
+            rdParkOverlay(canvas: canvas, pal: pal, gx0: gx0, gy0: gy0, gw: gw, gh: gh)
         }
     }
 
