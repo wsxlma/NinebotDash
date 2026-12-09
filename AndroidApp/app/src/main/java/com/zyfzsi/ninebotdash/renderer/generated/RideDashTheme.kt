@@ -33,6 +33,8 @@ import com.zyfzsi.ninebotdash.renderer.*
 // screens: all
 // tags: scifi, mechanical, racing
 // entry: drawRideDashTheme
+// nitroEntry: drawRideDashNitroEffect
+// nitroOpaqueTakeover: false
 // reactive: true
 // navigation: true
 // mapBackdrop: true
@@ -778,19 +780,19 @@ private fun rdParkOverlay(canvas: DashCanvas, pal: RdPalette, gx0: Double, gy0: 
 
 // MARK: - 警告 / 超载全屏场景
 
-private fun rdAlertScene(canvas: DashCanvas, lay: RdLayout, pal: RdPalette, speed: Int, overload: Boolean, now: Double, gx0: Double, gy0: Double, gw: Double, gh: Double) {
-    val bg = if (overload) rgba(33.0, 6.0, 49.0) else rgba(47.0, 1.0, 12.0)
-    val line = if (overload) rgba(190.0, 140.0, 255.0, 0.16) else rgba(255.0, 84.0, 84.0, 0.14)
-    val fill = if (overload) rgba(190.0, 140.0, 255.0, 0.13) else rgba(255.0, 84.0, 84.0, 0.11)
+private fun rdAlertScene(canvas: DashCanvas, lay: RdLayout, pal: RdPalette, speed: Int, now: Double, gx0: Double, gy0: Double, gw: Double, gh: Double) {
+    val bg = rgba(47.0, 1.0, 12.0)
+    val line = rgba(255.0, 84.0, 84.0, 0.14)
+    val fill = rgba(255.0, 84.0, 84.0, 0.11)
     canvas.fillRect(rect = DashRect(x = gx0, y = gy0, width = gw, height = gh), color = withAlpha(bg, 0.66))
     canvas.save()
     canvas.translate(dx = gx0, dy = gy0)
     rdHexGrid(canvas = canvas, w = gw, h = gh, line = line, accent = fill, accentFill = withAlpha(pal.orange, 0.06))
     canvas.restore()
 
-    val bandText = if (overload) rgba(205.0, 157.0, 50.0) else rgba(207.0, 158.0, 46.0)
-    val rowA = if (overload) "警告  超載  警告  超載  " else "警告  暴走  功率極限  "
-    val rowB = if (overload) "暴走  氮氣驅動  暴走  氮氣驅動  " else "功率極限  暴走  警告  "
+    val bandText = rgba(207.0, 158.0, 46.0)
+    val rowA = "警告  暴走  功率極限  "
+    val rowB = "功率極限  暴走  警告  "
 
     // 顶部警示带
     val topY = lay.alertTopY
@@ -830,6 +832,12 @@ private class RdState {
     var syncStart: Double = 0.0
     var syncMode: Int = 0
     var wasConnected: Boolean = false
+    var lastStamp: Double = -1.0
+    var lastScreenId: String = ""
+    var hasBootedOnce: Boolean = false
+    var bootActive: Boolean = false
+    var bootElapsed: Double = 99.0
+    var lastMainPowerOn: Boolean = true
 }
 
 private val rdState = RdState()
@@ -900,9 +908,48 @@ fun drawRideDashTheme(canvas: DashCanvas, powerFX: PowerFXState, reactiveFX: Rea
     }
 
     val speedInt = iMax(0, roundInt(s.speedKmh))
-    val overload = ctx.signals.isNitroActive
     val warn = ctx.fx.loadOutFrac >= 0.96 || ctx.fx.speedFrac >= 0.96
     val parked = !powerOn
+
+    // 开机自检状态机：投送建立（dashboardConnected 由 false→true）或整车电源 OFF→ON 时播放。
+    // 静态单帧快照 / 画廊预览 / 屏幕切换走冷启动分支，不触发开机动效。
+    val rawDt = if (rdState.lastStamp > 0.0) (now - rdState.lastStamp) else -1.0
+    val screenChanged = rdState.lastScreenId != ctx.screen.id
+    val isColdStart = screenChanged || rdState.lastStamp < 0.0 || rawDt < 0.0
+    val isLongGap = !isColdStart && rawDt > 2.0
+    val dt = if ((isColdStart || isLongGap)) 0.0 else rawDt
+    rdState.lastStamp = now
+    rdState.lastScreenId = ctx.screen.id
+
+    if (isColdStart) {
+        rdState.hasBootedOnce = false
+        rdState.bootActive = false
+        rdState.bootElapsed = 99.0
+    } else if (!s.dashboardConnected) {
+        rdState.hasBootedOnce = false
+        rdState.bootActive = false
+        rdState.bootElapsed = 99.0
+    } else if (!isLongGap) {
+        val powerWokeUp = !rdState.lastMainPowerOn && powerOn
+        if (!rdState.hasBootedOnce) {
+            rdState.hasBootedOnce = true
+            if (s.isSimulated || s.speedKmh < 8.0) {
+                rdState.bootActive = true
+                rdState.bootElapsed = 0.0
+            }
+        } else if (powerWokeUp) {
+            rdState.bootActive = true
+            rdState.bootElapsed = 0.0
+        }
+    }
+    rdState.lastMainPowerOn = powerOn
+    if (rdState.bootActive) {
+        rdState.bootElapsed = rdState.bootElapsed + dt
+        if (rdState.bootElapsed >= 3.15) {
+            rdState.bootActive = false
+            rdState.bootElapsed = 99.0
+        }
+    }
 
     // 背景（不受遮挡裁剪影响）
     canvas.fillRect(rect = DashRect(x = 0.0, y = 0.0, width = sp.width, height = sp.height), color = pal.bg)
@@ -912,7 +959,9 @@ fun drawRideDashTheme(canvas: DashCanvas, powerFX: PowerFXState, reactiveFX: Rea
     canvas.translate(dx = offX, dy = offY)
     canvas.scale(sx = uni, sy = uni)
 
-    if (true) {
+    if (rdState.bootActive) {
+        rdBootPage( canvas = canvas, pal = pal, elapsed = rdState.bootElapsed, gx0 = gx0, gy0 = gy0, gw = gw, gh = gh )
+    } else {
         canvas.save()
         canvas.translate(dx = gx0, dy = gy0)
         rdHexGrid(canvas = canvas, w = gw, h = gh, line = pal.hexLine, accent = pal.hexFill, accentFill = pal.hexAccentFill)
@@ -1023,13 +1072,322 @@ fun drawRideDashTheme(canvas: DashCanvas, powerFX: PowerFXState, reactiveFX: Rea
         }
     }
 
-    // 警告 / 超载：在主界面之上叠加，电压、胎压、里程等实时读数保持可读
-    if (overload || warn) {
-        rdAlertScene(canvas = canvas, lay = lay, pal = pal, speed = speedInt, overload = overload, now = now, gx0 = gx0, gy0 = gy0, gw = gw, gh = gh)
+    // 功率 / 速度警告：在主界面之上叠加，实时读数保持可读（超载整屏由 nitroEntry 接管）
+    if (warn) {
+        rdAlertScene(canvas = canvas, lay = lay, pal = pal, speed = speedInt, now = now, gx0 = gx0, gy0 = gy0, gw = gw, gh = gh)
     }
 
-    // 导航视口（未导航时自动收缩为 0 像素），同样受遮挡裁剪约束
-    drawNavViewportWidget( canvas = canvas, slot = stage.navSlot, slideOffsetX = stage.navSlideOffsetX, ctx = ctx, pal = tpal, frameStyle = NavFrameStyle.SEAMLESS_VIGNETTE )
+    // 导航视口（未导航时自动收缩为 0 像素），同样受遮挡裁剪约束；开机自检期间整屏占用，不叠加
+    if (!rdState.bootActive) {
+        drawNavViewportWidget( canvas = canvas, slot = stage.navSlot, slideOffsetX = stage.navSlideOffsetX, ctx = ctx, pal = tpal, frameStyle = NavFrameStyle.SEAMLESS_VIGNETTE )
+    }
 
+    canvas.restore()
+}
+
+
+// MARK: - 开机自检（投送建立 / 整车电源 OFF→ON 时播放）
+//
+// 1:1 复刻原型视频开头两屏：左侧逐行自检清单 + 右侧三核表決六边形，
+// 随后切到「起動」标题卡，再交回主仪表。状态机沿用官方 Freedom 主题的口径：
+// 仅在投送已连接（dashboardConnected）时触发，静态快照 / 画廊预览不触发。
+
+private fun rdBootLabel(i: Int): String {
+    if (i == 0) {
+        return "BOOT SEQUENCE"
+    }
+    if (i == 1) {
+        return "VCU 主控"
+    }
+    if (i == 2) {
+        return "BMS 电池"
+    }
+    if (i == 3) {
+        return "MCU 電機"
+    }
+    if (i == 4) {
+        return "TPMS 胎壓"
+    }
+    if (i == 5) {
+        return "GPS 定位"
+    }
+    if (i == 6) {
+        return "4G 網路"
+    }
+    if (i == 7) {
+        return "LCD 854x480"
+    }
+    if (i == 8) {
+        return "HEX FIELD"
+    }
+    if (i == 9) {
+        return "CORE VOTE"
+    }
+    return "SYNC"
+}
+
+private fun rdBootValue(i: Int): String {
+    if (i == 0) {
+        return "START"
+    }
+    if (i == 8) {
+        return "ONLINE"
+    }
+    if (i == 9) {
+        return "3/3"
+    }
+    if (i == 10) {
+        return "READY"
+    }
+    return "OK"
+}
+
+private fun rdBootLabelEnd(i: Int): Double {
+    if (i == 0) {
+        return 123.6
+    }
+    if (i == 1) {
+        return 81.3
+    }
+    if (i == 2) {
+        return 79.7
+    }
+    if (i == 3) {
+        return 83.0
+    }
+    if (i == 4) {
+        return 90.4
+    }
+    if (i == 5) {
+        return 78.0
+    }
+    if (i == 6) {
+        return 74.7
+    }
+    if (i == 7) {
+        return 107.9
+    }
+    if (i == 8) {
+        return 92.9
+    }
+    if (i == 9) {
+        return 89.6
+    }
+    return 52.3
+}
+
+private fun rdFlatHexPath(cx: Double, cy: Double, r: Double): DashPath {
+    val p = DashPath()
+    p.moveTo(cx - r, cy)
+    p.lineTo(cx - r * 0.5, cy - r * 0.866)
+    p.lineTo(cx + r * 0.5, cy - r * 0.866)
+    p.lineTo(cx + r, cy)
+    p.lineTo(cx + r * 0.5, cy + r * 0.866)
+    p.lineTo(cx - r * 0.5, cy + r * 0.866)
+    p.close()
+    return p
+}
+
+private fun rdBootChecklist(canvas: DashCanvas, pal: RdPalette, elapsed: Double) {
+    val x0 = 28.2
+    val valueX = 231.4
+    val y0 = 82.5
+    val pitch = 21.87
+    val size = 11.0
+    canvas.drawText( text = "RIDE DASH OS v0.5-EVA DRAFT", x = x0, y = 60.4, size = size, weight = DashFontWeight.BOLD, color = pal.orange, align = DashTextAlign.LEFT, kern = 1.3 )
+    var i = 0
+    while (i < 11) {
+        val cy = y0 + toDouble(i) * pitch
+        val t = elapsed - (0.08 + toDouble(i) * 0.13)
+        if (t >= 0.0) {
+            val labelEnd = rdBootLabelEnd(i)
+            canvas.drawText( text = rdBootLabel(i), x = x0, y = cy, size = size, weight = DashFontWeight.BOLD, color = pal.orange, align = DashTextAlign.LEFT )
+            // 引导点线：随时间逐段打出
+            val leadEnd = dMin(valueX - 6.0, labelEnd + 4.0 + t * 420.0)
+            if (leadEnd > labelEnd + 4.0) {
+                val p = DashPath()
+                p.moveTo(labelEnd + 4.0, cy)
+                p.lineTo(leadEnd, cy)
+                canvas.strokePath( path = p, color = pal.orange, lineWidth = 1.5, cap = DashLineCap.BUTT, join = DashLineJoin.MITER, dash = listOf(1.6, 3.4) )
+            }
+            if (t >= 0.22) {
+                var vCol = pal.green
+                if (i == 0) {
+                    vCol = pal.orange
+                }
+                canvas.drawText( text = rdBootValue(i), x = valueX, y = cy, size = size, weight = DashFontWeight.BOLD, color = vCol, align = DashTextAlign.LEFT )
+            }
+        }
+        i += 1
+    }
+}
+
+private fun rdBootTriCore(canvas: DashCanvas, pal: RdPalette, elapsed: Double) {
+    val ink = rgba(26.0, 10.0, 4.0)
+    canvas.drawText( text = "三核表決 TRI-CORE VOTE", x = 553.0, y = 89.2, size = 11.0, weight = DashFontWeight.BOLD, color = pal.orange, align = DashTextAlign.LEFT, kern = 0.6 )
+    var i = 0
+    while (i < 3) {
+        val t = elapsed - (0.3 + toDouble(i) * 0.1)
+        if (t >= 0.0) {
+            var cx = 608.0
+            var cy = 156.0
+            if (i == 1) {
+                cx = 728.0
+            }
+            if (i == 2) {
+                cx = 664.0
+                cy = 256.0
+            }
+            val approved = elapsed >= (1.2 + toDouble(i) * 0.35)
+            var fill = pal.orange
+            if (approved) {
+                fill = pal.green
+            }
+            canvas.fillPath(path = rdFlatHexPath(cx = cx, cy = cy, r = 56.0), color = fill)
+            var head = "核心·壹"
+            var tail = "C-01"
+            if (i == 1) {
+                head = "核心·貳"
+                tail = "C-02"
+            }
+            if (i == 2) {
+                head = "核心·參"
+                tail = "C-03"
+            }
+            canvas.drawText( text = head, x = cx, y = cy - 21.0, size = 12.0, weight = DashFontWeight.BOLD, color = ink, align = DashTextAlign.CENTER )
+            if (approved) {
+                canvas.drawText( text = "承認", x = cx, y = cy + 8.0, size = 30.0, weight = DashFontWeight.HEAVY, color = ink, align = DashTextAlign.CENTER )
+            } else {
+                canvas.drawText( text = "審議中", x = cx, y = cy + 8.0, size = 24.0, weight = DashFontWeight.HEAVY, color = ink, align = DashTextAlign.CENTER )
+            }
+            canvas.drawText( text = tail, x = cx, y = cy + 34.0, size = 10.0, weight = DashFontWeight.BOLD, color = ink, align = DashTextAlign.CENTER )
+        }
+        i += 1
+    }
+}
+
+private fun rdBootEngage(canvas: DashCanvas, pal: RdPalette, t: Double, gx0: Double, gy0: Double, gw: Double, gh: Double) {
+    // 淡出：最后 0.25s 收到黑场，再交回主仪表
+    val fade = dClamp(1.0 - (t - 0.55) / 0.25, 0.0, 1.0)
+    canvas.fillRect(rect = DashRect(x = gx0, y = gy0, width = gw, height = gh), color = rgba(0.0, 0.0, 0.0))
+    canvas.fillRect( rect = DashRect(x = gx0, y = 100.0, width = gw, height = 44.0), color = withAlpha(rgba(255.0, 255.0, 255.0), 0.05 * fade) )
+    canvas.drawText( text = "RIDE DASH — SYSTEM 01", x = 91.3, y = 103.8, size = 11.0, weight = DashFontWeight.BOLD, color = withAlpha(pal.orange, fade), align = DashTextAlign.LEFT, kern = 2.0 )
+    canvas.drawText( text = "起動", x = 89.6, y = 241.2, size = 147.0, weight = DashFontWeight.HEAVY, color = withAlpha(pal.white, fade), align = DashTextAlign.LEFT )
+    // 扫描线质感
+    var yy = gy0 + 3.0
+    while (yy < gy0 + gh) {
+        canvas.fillRect( rect = DashRect(x = gx0, y = yy, width = gw, height = 1.2), color = withAlpha(rgba(0.0, 0.0, 0.0), 0.34 * fade) )
+        yy += 3.0
+    }
+    canvas.drawText( text = "系統同步開始", x = 91.0, y = 375.0, size = 30.0, weight = DashFontWeight.HEAVY, color = withAlpha(pal.white, fade), align = DashTextAlign.LEFT )
+    canvas.drawText( text = "ENGAGE", x = 286.0, y = 376.0, size = 22.0, weight = DashFontWeight.BOLD, color = withAlpha(pal.orange, fade), align = DashTextAlign.LEFT, kern = 1.5 )
+}
+
+private fun rdBootPage(canvas: DashCanvas, pal: RdPalette, elapsed: Double, gx0: Double, gy0: Double, gw: Double, gh: Double) {
+    if (elapsed < 2.3) {
+        canvas.save()
+        canvas.translate(dx = gx0, dy = gy0)
+        rdHexGrid( canvas = canvas, w = gw, h = gh, line = pal.hexLine, accent = pal.hexFill, accentFill = pal.hexAccentFill )
+        canvas.restore()
+        rdBootChecklist(canvas = canvas, pal = pal, elapsed = elapsed)
+        rdBootTriCore(canvas = canvas, pal = pal, elapsed = elapsed)
+    } else {
+        rdBootEngage(canvas = canvas, pal = pal, t = elapsed - 2.3, gx0 = gx0, gy0 = gy0, gw = gw, gh = gh)
+    }
+}
+
+// MARK: - 氮气加速全屏特效（nitroEntry: drawRideDashNitroEffect）
+//
+// 1:1 复刻原型视频的「超載」整屏页：不透明紫底 + 蜂巢网格 + 上下两条亮黄警示带
+// （黑字滚动 + 45° 黑色斜纹）+ 巨型切角车速。声明 nitroOpaqueTakeover 后，
+// 宿主在特效完全接管时跳过基础主题，避免与内置氮气特效叠色。
+
+private fun rdNitroRow(canvas: DashCanvas, cy: Double, size: Double, wordA: String, wordAW: Double, wordB: String, wordBX: Double, wordBW: Double, period: Double, offset: Double, gx0: Double, gw: Double, plate: DashColor, ink: DashColor) {
+    val plateH = size * 1.16
+    var k = -1
+    while (toDouble(k) * period - offset < gw + period) {
+        val bx = gx0 + toDouble(k) * period - offset
+        canvas.fillRect( rect = DashRect(x = bx - 5.0, y = cy - plateH * 0.5, width = wordAW + 10.0, height = plateH), color = plate )
+        canvas.drawText( text = wordA, x = bx, y = cy, size = size, weight = DashFontWeight.HEAVY, color = ink, align = DashTextAlign.LEFT )
+        if (strLen(wordB) > 0) {
+            canvas.fillRect( rect = DashRect(x = bx + wordBX - 5.0, y = cy - plateH * 0.5, width = wordBW + 10.0, height = plateH), color = plate )
+            canvas.drawText( text = wordB, x = bx + wordBX, y = cy, size = size, weight = DashFontWeight.HEAVY, color = ink, align = DashTextAlign.LEFT )
+        }
+        k += 1
+    }
+}
+
+private fun rdNitroBand(canvas: DashCanvas, y: Double, h: Double, gx0: Double, gw: Double, now: Double, top: Boolean, mix: Double) {
+    val bandBg = withAlpha(rgba(238.0, 180.0, 54.0), mix)
+    val ink = withAlpha(rgba(42.0, 14.0, 0.0), mix)
+    canvas.fillRect(rect = DashRect(x = gx0, y = y, width = gw, height = h), color = bandBg)
+
+    // 45° 黑色斜纹（周期 21.2、条宽 8.7），文字底板会盖住字位上的条纹
+    val period = 21.2
+    val stripeW = 8.7
+    var sx = gx0 - h
+    while (sx < gx0 + gw + h) {
+        val p = DashPath()
+        p.moveTo(sx, y + h)
+        p.lineTo(sx + stripeW, y + h)
+        p.lineTo(sx + stripeW + h, y)
+        p.lineTo(sx + h, y)
+        p.close()
+        canvas.fillPath(path = p, color = ink)
+        sx += period
+    }
+
+    if (top) {
+        // 顶部带：两行「超載」，字高 37、组周期 126
+        val offA = dRem(dAbs(now) * 46.0, 126.0)
+        val offB = dRem(dAbs(now) * 38.0, 126.0)
+        rdNitroRow( canvas = canvas, cy = y + 20.4, size = 37.0, wordA = "超載", wordAW = 74.7, wordB = "", wordBX = 0.0, wordBW = 0.0, period = 126.0, offset = offA, gx0 = gx0, gw = gw, plate = bandBg, ink = ink )
+        rdNitroRow( canvas = canvas, cy = y + 70.4, size = 37.0, wordA = "超載", wordAW = 74.7, wordB = "", wordBX = 0.0, wordBW = 0.0, period = 126.0, offset = 126.0 - offB, gx0 = gx0, gw = gw, plate = bandBg, ink = ink )
+    } else {
+        // 底部带：两行「暴走  氮氣驅動」，字高 30、组周期 290
+        val offC = dRem(dAbs(now) * 52.0, 290.0)
+        val offD = dRem(dAbs(now) * 41.0, 290.0)
+        rdNitroRow( canvas = canvas, cy = y + 20.4, size = 30.0, wordA = "暴走", wordAW = 58.0, wordB = "氮氣驅動", wordBX = 149.3, wordBW = 124.0, period = 290.0, offset = offC, gx0 = gx0, gw = gw, plate = bandBg, ink = ink )
+        rdNitroRow( canvas = canvas, cy = y + 64.1, size = 30.0, wordA = "暴走", wordAW = 58.0, wordB = "氮氣驅動", wordBX = 149.3, wordBW = 124.0, period = 290.0, offset = 290.0 - offD, gx0 = gx0, gw = gw, plate = bandBg, ink = ink )
+    }
+}
+
+fun drawRideDashNitroEffect(canvas: DashCanvas, ctx: NitroEffectContext) {
+    val mix = dClamp(ctx.fx.activeMix, 0.0, 1.0)
+    if (mix <= 0.006) {
+        return
+    }
+    val sp = ctx.screen
+    val ws = dMax(0.25, sp.width / 848.0)
+    val hs = dMax(0.25, sp.height / 480.0)
+    val uni = dMin(ws, hs)
+    val offX = (sp.width - 848.0 * uni) * 0.5
+    val offY = (sp.height - 480.0 * uni) * 0.5
+    val gx0 = -offX / uni
+    val gy0 = -offY / uni
+    val gw = sp.width / uni
+    val gh = sp.height / uni
+    val pal = rdPalette()
+    val bg = rgba(33.0, 6.0, 49.0)
+    val now = ctx.now
+    val speedInt = iMax(0, roundInt(ctx.s.speedKmh))
+
+    canvas.save()
+    canvas.fillRect( rect = DashRect(x = 0.0, y = 0.0, width = sp.width, height = sp.height), color = withAlpha(bg, mix) )
+    canvas.translate(dx = offX, dy = offY)
+    canvas.scale(sx = uni, sy = uni)
+
+    canvas.save()
+    canvas.translate(dx = gx0, dy = gy0)
+    rdHexGrid( canvas = canvas, w = gw, h = gh, line = rgba(190.0, 140.0, 255.0, 0.23 * mix), accent = rgba(190.0, 140.0, 255.0, 0.16 * mix), accentFill = withAlpha(pal.orange, 0.06 * mix) )
+    canvas.restore()
+
+    rdNitroBand(canvas = canvas, y = 20.0, h = 87.0, gx0 = gx0, gw = gw, now = now, top = true, mix = mix)
+    rdNitroBand(canvas = canvas, y = 394.2, h = 77.5, gx0 = gx0, gw = gw, now = now, top = false, mix = mix)
+
+    // 巨型切角车速（幽灵零补位）
+    rdDrawIntGroup( canvas = canvas, value = speedInt, cells = 3, rightX = 592.4, top = 111.7, u = 2.331, bright = pal.white, ghost = mixColor(bg, pal.white, 0.10), scan = withAlpha(bg, 0.30) )
+    canvas.drawText( text = "KM/H", x = 352.6, y = 378.3, size = 32.0, weight = DashFontWeight.HEAVY, color = pal.white, align = DashTextAlign.LEFT, skew = -0.14, kern = 1.2 )
+    canvas.drawText( text = "時速", x = 447.0, y = 381.0, size = 18.0, weight = DashFontWeight.BOLD, color = pal.orange, align = DashTextAlign.LEFT )
     canvas.restore()
 }

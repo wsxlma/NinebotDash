@@ -103,7 +103,7 @@ fun dispatchGeneratedNitroEffect(
         DashboardTheme.POCKET_ARCADE -> drawDefaultNitroEffect(canvas = canvas, ctx = ctx)
         DashboardTheme.COIN_OP -> drawDefaultNitroEffect(canvas = canvas, ctx = ctx)
         DashboardTheme.CHROMA_FLUX -> drawDefaultNitroEffect(canvas = canvas, ctx = ctx)
-        DashboardTheme.RIDEDASH -> drawDefaultNitroEffect(canvas = canvas, ctx = ctx)
+        DashboardTheme.RIDEDASH -> drawRideDashNitroEffect(canvas = canvas, ctx = ctx)
         DashboardTheme.STUDIO_4580012345 -> drawDefaultNitroEffect(canvas = canvas, ctx = ctx)
         DashboardTheme.ASUKA -> drawDefaultNitroEffect(canvas = canvas, ctx = ctx)
         DashboardTheme.HAJIMIAO -> drawDefaultNitroEffect(canvas = canvas, ctx = ctx)
