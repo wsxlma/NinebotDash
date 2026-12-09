@@ -371,7 +371,8 @@ class DashCanvasMathTest {
             assertEquals("$name must not draw web-style solidCards in Spec v3.3", 0, solidCardCount)
             assertEquals("$name must not draw web-style glassCards in Spec v3.3", 0, glassCardCount)
             assertEquals("$name must not draw bordered pills in Spec v3.3", 0, borderedPillCount)
-            assertTrue("$name TPMS font sizes must be enlarged yet subordinate (16..19pt): $tpmsSizes", tpmsSizes.size == 2 && tpmsSizes.all { it in 16.0..19.0 })
+            val tpmsRange = if (theme == DashboardTheme.RIDEDASH) 18.4..21.85 else 16.0..19.0
+            assertTrue("$name TPMS font sizes must follow the theme scale: $tpmsSizes", tpmsSizes.size == 2 && tpmsSizes.all { it in tpmsRange })
         }
 
         // Verify multi-screen topology auto-mirroring & idle navigation collapse on JVM
