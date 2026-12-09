@@ -162,7 +162,8 @@ private data class RdLayout(
     val rangeY0: Double,
     val rangeY1: Double,
     val alertTopY: Double,
-    val alertTopH: Double
+    val alertTopH: Double,
+    val bannerX0: Double
 )
 
 private fun rdLayout(sp: DashScreenProfile, uni: Double, offX: Double, offY: Double): RdLayout {
@@ -186,13 +187,13 @@ private fun rdLayout(sp: DashScreenProfile, uni: Double, offX: Double, offY: Dou
         val bandH = 18.0
         val statusCy = bandY + bandH + 17.0
         val gearCy = keepY1 + 62.0
-        return RdLayout( bandTopY = bandY, bandTopH = bandH, statusCy = statusCy, readyCx = 424.0, readyCy = statusCy, tempRightX = keepX0 - 42.0, iconX = keepX0 - 30.0, gearCx = keepX0 + 54.0, gearCy = gearCy, gearR = 51.4, gearLabelY = gearCy + 66.0, outRightX = keepX0 - 28.0, outLabelX = keepX0 - 81.0, rangeX0 = 776.0, rangeX1 = 812.0, rangeY0 = keepY1 + 6.0, rangeY1 = 406.0, alertTopY = dMax(20.0, topShift + 2.0), alertTopH = 74.0 )
+        return RdLayout( bandTopY = bandY, bandTopH = bandH, statusCy = statusCy, readyCx = 424.0, readyCy = statusCy, tempRightX = keepX0 - 42.0, iconX = keepX0 - 30.0, gearCx = keepX0 + 54.0, gearCy = gearCy, gearR = 51.4, gearLabelY = gearCy + 66.0, outRightX = keepX0 - 28.0, outLabelX = keepX0 - 81.0, rangeX0 = 776.0, rangeX1 = 812.0, rangeY0 = keepY1 + 6.0, rangeY1 = 406.0, alertTopY = dMax(20.0, topShift + 2.0), alertTopH = 74.0, bannerX0 = dMax(20.0, keepX0 - 474.0) )
     }
 
     val shift = dMax(0.0, topShift - 2.0)
     val bandY = 30.8 + shift
     val statusCy = 16.2 + shift
-    return RdLayout( bandTopY = bandY, bandTopH = 20.8, statusCy = statusCy, readyCx = 424.0, readyCy = 15.5 + shift, tempRightX = 792.0, iconX = 807.3, gearCx = 665.0, gearCy = 162.6, gearR = 51.4, gearLabelY = 208.7, outRightX = 653.8, outLabelX = 602.4, rangeX0 = 776.0, rangeX1 = 813.0, rangeY0 = 35.0 + shift, rangeY1 = 408.0, alertTopY = 20.0 + shift, alertTopH = 87.0 )
+    return RdLayout( bandTopY = bandY, bandTopH = 20.8, statusCy = statusCy, readyCx = 424.0, readyCy = 15.5 + shift, tempRightX = 792.0, iconX = 807.3, gearCx = 665.0, gearCy = 162.6, gearR = 51.4, gearLabelY = 208.7, outRightX = 653.8, outLabelX = 602.4, rangeX0 = 776.0, rangeX1 = 813.0, rangeY0 = 35.0 + shift, rangeY1 = 408.0, alertTopY = 20.0 + shift, alertTopH = 87.0, bannerX0 = 185.0 )
 }
 
 // MARK: - 基础绘制
@@ -1077,6 +1078,24 @@ fun drawRideDashTheme(canvas: DashCanvas, powerFX: PowerFXState, reactiveFX: Rea
         rdAlertScene(canvas = canvas, lay = lay, pal = pal, speed = speedInt, now = now, gx0 = gx0, gy0 = gy0, gw = gw, gh = gh)
     }
 
+    // 换挡瞬间整屏档位色染色（跟随引擎 gearShiftPulse 衰减）
+    if (!rdState.bootActive && ctx.fx.gearShiftPulse > 0.01 && strLen(ctx.fx.activeGearLabel) > 0) {
+        val tintGear = rdResolveGear(label = ctx.fx.activeGearLabel)
+        canvas.fillRect( rect = DashRect(x = gx0, y = gy0, width = gw, height = gh), color = withAlpha(tintGear.primary, 0.07 * dClamp(ctx.fx.gearShiftPulse, 0.0, 1.0)) )
+    }
+
+    // 换挡横幅：走引擎换挡总线（档位变化时 gearShiftElapsedSec 归零）
+    val shiftT = ctx.fx.gearShiftElapsedSec
+    if (!rdState.bootActive && ctx.fx.gearMix > 0.05 && strLen(ctx.fx.activeGearLabel) > 0 && shiftT >= 0.0 && shiftT < 0.95) {
+        var fromLbl = ctx.fx.previousGearLabel
+        if (strLen(fromLbl) == 0) {
+            fromLbl = ctx.fx.activeGearLabel
+        }
+        val fromGear = rdResolveGear(label = fromLbl)
+        val toGear = rdResolveGear(label = ctx.fx.activeGearLabel)
+        rdShiftBanner( canvas = canvas, pal = pal, x0 = lay.bannerX0, t = shiftT, fromKey = fromGear.key, toKey = toGear.key, up = ctx.fx.gearShiftDirection >= 0, accent = toGear.primary )
+    }
+
     // 导航视口（未导航时自动收缩为 0 像素），同样受遮挡裁剪约束；开机自检期间整屏占用，不叠加
     if (!rdState.bootActive) {
         drawNavViewportWidget( canvas = canvas, slot = stage.navSlot, slideOffsetX = stage.navSlideOffsetX, ctx = ctx, pal = tpal, frameStyle = NavFrameStyle.SEAMLESS_VIGNETTE )
@@ -1085,6 +1104,216 @@ fun drawRideDashTheme(canvas: DashCanvas, powerFX: PowerFXState, reactiveFX: Rea
     canvas.restore()
 }
 
+
+
+// MARK: - 换挡横幅（GEAR SHIFT 动效）
+//
+// 1:1 复刻原型视频的换挡页：顶部档位色条（黑字「換檔 GEAR UP — 01 → 02」+ 右侧 45° 斜纹）、
+// 左下巨型档位字符 + 中文档位名 + 「MODE · DRIVE」、右侧舊檔 / 新檔 / 同步 三行与进度条、
+// 底部档位色细线。触发与计时完全走引擎换挡总线（ctx.fx.gearShiftElapsedSec /
+// previousGearLabel / activeGearLabel / gearShiftDirection），不额外维护私有状态。
+
+private fun rdShiftIndex(key: String): Int {
+    if (key == "A") {
+        return 0
+    }
+    if (key == "E") {
+        return 1
+    }
+    if (key == "D") {
+        return 2
+    }
+    if (key == "S") {
+        return 3
+    }
+    if (key == "4") {
+        return 4
+    }
+    if (key == "X1") {
+        return 5
+    }
+    if (key == "X2") {
+        return 6
+    }
+    return -1
+}
+
+private fun rdShiftTag(key: String): String {
+    val i = rdShiftIndex(key = key)
+    if (i < 0) {
+        return key
+    }
+    if (i < 10) {
+        return "0" + fmt0(toDouble(i))
+    }
+    return fmt0(toDouble(i))
+}
+
+private fun rdShiftName(key: String): String {
+    if (key == "A") {
+        return "助力"
+    }
+    if (key == "E") {
+        return "節能"
+    }
+    if (key == "D") {
+        return "標準"
+    }
+    if (key == "S") {
+        return "運動"
+    }
+    if (key == "4") {
+        return "極速"
+    }
+    if (key == "X1") {
+        return "自訂一"
+    }
+    if (key == "X2") {
+        return "自訂二"
+    }
+    if (key == "R") {
+        return "倒車"
+    }
+    if (key == "N") {
+        return "空檔"
+    }
+    if (key == "P") {
+        return "駐車"
+    }
+    return "檔位"
+}
+
+private fun rdShiftMode(key: String): String {
+    if (key == "A") {
+        return "ASSIST"
+    }
+    if (key == "E") {
+        return "ECO"
+    }
+    if (key == "D") {
+        return "DRIVE"
+    }
+    if (key == "S") {
+        return "SPORT"
+    }
+    if (key == "4") {
+        return "FULL"
+    }
+    if (key == "X1") {
+        return "CUSTOM X1"
+    }
+    if (key == "X2") {
+        return "CUSTOM X2"
+    }
+    if (key == "R") {
+        return "REVERSE"
+    }
+    if (key == "N") {
+        return "NEUTRAL"
+    }
+    if (key == "P") {
+        return "PARK"
+    }
+    return "GEAR"
+}
+
+private fun rdShiftStripes(canvas: DashCanvas, x: Double, y: Double, w: Double, h: Double, limitX: Double, color: DashColor, period: Double, stripe: Double) {
+    val p = DashPath()
+    val slant = h
+    var sx = x - h
+    while (sx < x + w) {
+        val ax = dMax(x, sx)
+        val bx = dMax(x, sx + stripe)
+        val cx = dMin(limitX, sx + stripe + slant)
+        val dx = dMin(limitX, sx + slant)
+        if (cx > ax && dx > ax) {
+            p.moveTo(ax, y + h)
+            p.lineTo(bx, y + h)
+            p.lineTo(cx, y)
+            p.lineTo(dx, y)
+            p.close()
+        }
+        sx += period
+    }
+    canvas.fillPath(path = p, color = color)
+}
+
+private fun rdShiftBanner(canvas: DashCanvas, pal: RdPalette, x0: Double, t: Double, fromKey: String, toKey: String, up: Boolean, accent: DashColor) {
+    val w = 464.0
+    val barY = 118.3
+    val barH = 25.0
+    val bodyY = barY + barH
+    val bodyH = 130.9
+    val lineY = 275.0
+    val lineH = 2.4
+    val alpha = dClamp(t / 0.15, 0.0, 1.0) * (1.0 - dClamp((t - 0.78) / 0.15, 0.0, 1.0))
+    if (alpha <= 0.004) {
+        return
+    }
+    val sweep = dClamp(t / 0.18, 0.0, 1.0)
+    val prog = dLerp(0.30, 1.0, smoothstep(dClamp((t - 0.05) / 0.57, 0.0, 1.0)))
+    val ink = rgba(20.0, 8.0, 4.0)
+    val body = rgba(7.0, 2.0, 12.0)
+
+    // 主体 + 顶栏（从左扫入）+ 底边线
+    canvas.fillRect(rect = DashRect(x = x0, y = bodyY, width = w, height = bodyH), color = withAlpha(body, 0.96 * alpha))
+    canvas.fillRect(rect = DashRect(x = x0, y = barY, width = w * sweep, height = barH), color = withAlpha(accent, alpha))
+    canvas.fillRect(rect = DashRect(x = x0, y = lineY, width = w * sweep, height = lineH), color = withAlpha(accent, alpha))
+
+    // 顶栏右侧 45° 黑色斜纹
+    rdShiftStripes( canvas = canvas, x = x0 + 378.4, y = barY + 6.7, w = 85.6 * sweep, h = 13.3, limitX = x0 + w, color = withAlpha(ink, alpha), period = 17.0, stripe = 7.9 )
+
+    // 顶栏文字：換檔 GEAR UP — 01 → 02
+    var dirText = "DOWN"
+    if (up) {
+        dirText = "UP"
+    }
+    canvas.drawText( text = "換檔 GEAR " + dirText + " — " + rdShiftTag(key = fromKey) + " → " + rdShiftTag(key = toKey), x = x0 + 13.3, y = barY + 13.4, size = 13.0, weight = DashFontWeight.BOLD, color = withAlpha(ink, alpha), align = DashTextAlign.LEFT, kern = 1.6 )
+
+    // 巨型档位字符（机甲字体 + 水平压缩 + 扫描线）
+    canvas.save()
+    canvas.translate(dx = x0 + 49.0, dy = 210.0)
+    canvas.scale(sx = 0.53, sy = 1.0)
+    canvas.setFontDesign(design = DashFontDesign.MECHA)
+    val letterSize = if (strLen(toKey) > 1) 96.0 else 141.0
+    canvas.drawText( text = toKey, x = 0.0, y = 0.0, size = letterSize, weight = DashFontWeight.HEAVY, color = withAlpha(accent, alpha), align = DashTextAlign.CENTER, skew = -0.10 )
+    canvas.setFontDesign(design = DashFontDesign.STANDARD)
+    canvas.restore()
+    rdScanlines( canvas = canvas, x = x0 + 28.0, y = 159.0, w = 42.0, h = 102.0, color = withAlpha(body, 0.30 * alpha), period = 2.8, thick = 1.3 )
+
+    // 中文档位名（水平压缩）
+    canvas.save()
+    canvas.translate(dx = x0 + 97.1, dy = 197.5)
+    canvas.scale(sx = 0.64, sy = 1.0)
+    canvas.drawText( text = rdShiftName(key = toKey), x = 0.0, y = 0.0, size = 83.0, weight = DashFontWeight.HEAVY, color = withAlpha(pal.white, alpha), align = DashTextAlign.LEFT )
+    canvas.restore()
+
+    // MODE · DRIVE
+    canvas.drawText( text = "MODE · " + rdShiftMode(key = toKey), x = x0 + 101.3, y = 249.6, size = 15.5, weight = DashFontWeight.HEAVY, color = withAlpha(accent, alpha), align = DashTextAlign.LEFT, kern = 3.2 )
+
+    // 右侧三行：舊檔 / 新檔 / 同步
+    val rowX = x0 + 329.4
+    val letterX = x0 + 366.0
+    val nameX = x0 + 385.0
+    val rowSize = 11.0
+    canvas.drawText( text = "舊檔", x = rowX, y = 172.9, size = rowSize, weight = DashFontWeight.BOLD, color = withAlpha(pal.white, 0.78 * alpha), align = DashTextAlign.LEFT )
+    canvas.drawText( text = fromKey, x = letterX, y = 172.9, size = rowSize, weight = DashFontWeight.BOLD, color = withAlpha(pal.white, alpha), align = DashTextAlign.LEFT )
+    canvas.drawText( text = rdShiftName(key = fromKey), x = nameX, y = 172.9, size = rowSize, weight = DashFontWeight.BOLD, color = withAlpha(pal.white, alpha), align = DashTextAlign.LEFT )
+    canvas.drawText( text = "新檔", x = rowX, y = 192.9, size = rowSize, weight = DashFontWeight.BOLD, color = withAlpha(pal.white, 0.78 * alpha), align = DashTextAlign.LEFT )
+    canvas.drawText( text = toKey, x = letterX, y = 192.9, size = rowSize, weight = DashFontWeight.BOLD, color = withAlpha(pal.white, alpha), align = DashTextAlign.LEFT )
+    canvas.drawText( text = rdShiftName(key = toKey), x = nameX, y = 192.9, size = rowSize, weight = DashFontWeight.BOLD, color = withAlpha(pal.white, alpha), align = DashTextAlign.LEFT )
+    canvas.drawText( text = "同步", x = rowX, y = 213.3, size = rowSize, weight = DashFontWeight.BOLD, color = withAlpha(pal.white, 0.78 * alpha), align = DashTextAlign.LEFT )
+    canvas.drawText( text = fmt0(prog * 100.0) + "%", x = letterX, y = 213.3, size = rowSize, weight = DashFontWeight.BOLD, color = withAlpha(pal.white, alpha), align = DashTextAlign.LEFT )
+
+    // 进度条
+    val pbX = x0 + 330.3
+    val pbW = 126.9
+    val pbY = 244.2
+    val pbH = 9.1
+    canvas.fillRect(rect = DashRect(x = pbX, y = pbY, width = pbW, height = pbH), color = withAlpha(rgba(255.0, 255.0, 255.0), 0.10 * alpha))
+    canvas.fillRect(rect = DashRect(x = pbX, y = pbY, width = pbW * prog, height = pbH), color = withAlpha(accent, alpha))
+    canvas.strokePath( path = rdRectPath(rect = DashRect(x = pbX, y = pbY, width = pbW, height = pbH)), color = withAlpha(pal.white, 0.55 * alpha), lineWidth = 1.2, cap = DashLineCap.BUTT, join = DashLineJoin.MITER, dash = null )
+}
 
 // MARK: - 开机自检（投送建立 / 整车电源 OFF→ON 时播放）
 //
