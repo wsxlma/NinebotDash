@@ -760,11 +760,11 @@ private func rdStatusRow(
         size: 25.0, weight: DashFontWeight.heavy, color: pal.orange,
         align: DashTextAlign.left, skew: -0.20
     )
-    rdSignalBars(canvas: canvas, x: 104.5, y: cy + 8.0, level: signalLevel, color: pal.orange, dim: withAlpha(pal.orange, 0.28))
-    rdBluetoothIcon(canvas: canvas, cx: 134.0, cy: cy, color: bleOn ? pal.blue : withAlpha(pal.blue, 0.30))
+    rdSignalBars(canvas: canvas, x: 112.5, y: cy + 8.0, level: signalLevel, color: pal.orange, dim: withAlpha(pal.orange, 0.28))
+    rdBluetoothIcon(canvas: canvas, cx: 145.0, cy: cy, color: bleOn ? pal.blue : withAlpha(pal.blue, 0.30))
 
     if ready {
-        rdParallelogram(canvas: canvas, x: lay.readyCx - 57.8, y: lay.readyCy - 11.6, w: 107.8, h: 23.2, slant: 6.7, color: pal.green)
+        rdParallelogram(canvas: canvas, x: lay.readyCx - 62.0, y: lay.readyCy - 14.0, w: 118.0, h: 28.0, slant: 6.7, color: pal.green)
         rdText(canvas: canvas,
             text: "READY", x: lay.readyCx + 3.0, y: lay.readyCy,
             size: 21.0, weight: DashFontWeight.heavy, color: rgba(4.0, 22.0, 6.0),
@@ -800,13 +800,14 @@ private func rdLeftBlock(
         align: DashTextAlign.left
     )
     rdText(canvas: canvas,
-        text: "BATTERY", x: 118.0, y: 110.5,
+        text: "BATTERY", x: 145.0, y: 110.5,
         size: 10.0, weight: DashFontWeight.bold, color: pal.orangeDim,
         align: DashTextAlign.left, kern: 0.6
     )
     if strLen(voltText) > 0 {
+        // 电压独立上移一行，避免放大后与 BATTERY 及主车速幽灵数字争抢同一行。
         rdText(canvas: canvas,
-            text: voltText, x: 171.0, y: 109.5,
+            text: voltText, x: 171.0, y: 88.0,
             size: 15.0, weight: DashFontWeight.heavy, color: pal.orangeDim,
             align: DashTextAlign.left, kern: 0.4
         )
@@ -829,19 +830,20 @@ private func rdLeftBlock(
         canvas.fillRect(rect: DashRect(x: 0.0, y: 199.2 - ph, width: 5.0, height: ph), color: pal.orange)
     }
 
-    // 电量百分比（自绘数字）：满电 100 需要三格，整组右移一格避免压到「功率」标签。
+    // 电量整组右移，和左侧「功率」标签分栏；100 只增加一个真实数位宽，不再用魔法偏移。
     let u = 0.635
     let top = 124.2
     if hasPct {
         let shown = iClamp(pct, 0, 100)
         let wide = shown >= 100
-        let shiftX = wide ? rdAdvance * u + 22.0 : 0.0
+        let shiftX = wide ? rdAdvance * u * rdFontScale : 0.0
+        let valueRight = 170.0 + shiftX
         rdDrawIntGroup(
-            canvas: canvas, value: shown, cells: wide ? 3 : 2, rightX: 129.4 + shiftX, top: top, u: u,
+            canvas: canvas, value: shown, cells: wide ? 3 : 2, rightX: valueRight, top: top, u: u,
             bright: pal.orange, ghost: withAlpha(pal.orange, 0.16), scan: withAlpha(pal.bg, 0.26)
         )
         rdText(canvas: canvas,
-            text: "%", x: 136.9 + shiftX, y: 172.5,
+            text: "%", x: valueRight + 7.5, y: 172.5,
             size: 26.0, weight: DashFontWeight.heavy, color: pal.orange,
             align: DashTextAlign.left, skew: -0.20
         )
@@ -880,12 +882,12 @@ private func rdLeftBlock(
     )
     if hasRange {
         rdDrawIntGroup(
-            canvas: canvas, value: roundInt(rangeKm), cells: 2, rightX: 138.0, top: 221.0, u: 0.22,
+            canvas: canvas, value: roundInt(rangeKm), cells: 2, rightX: 156.0, top: 221.0, u: 0.22,
             bright: pal.white, ghost: withAlpha(pal.white, 0.14), scan: withAlpha(pal.bg, 0.24)
         )
     }
     rdText(canvas: canvas,
-        text: "km", x: 142.0, y: 238.0,
+        text: "km", x: 160.0, y: 238.0,
         size: 11.0, weight: DashFontWeight.bold, color: pal.white,
         align: DashTextAlign.left
     )
@@ -897,13 +899,13 @@ private func rdLeftBlock(
         align: DashTextAlign.left
     )
     rdText(canvas: canvas,
-        text: "HOS", x: 101.0, y: 272.0,
+        text: "HOS", x: 112.0, y: 272.0,
         size: 10.0, weight: DashFontWeight.bold, color: withAlpha(pal.purpleText, 0.85),
         align: DashTextAlign.left, kern: 0.6
     )
     if hasNitro {
         rdText(canvas: canvas,
-            text: fmt0(nitroPct) + "%", x: 168.4, y: 269.6,
+            text: fmt0(nitroPct) + "%", x: 195.0, y: 269.6,
             size: 19.0, weight: DashFontWeight.heavy, color: pal.purpleText,
             align: DashTextAlign.right, skew: -0.20
         )
@@ -933,12 +935,12 @@ private func rdSpeedBlock(canvas: DashCanvas, pal: RdPalette, speed: Int) {
         bright: pal.white, ghost: pal.ghost, scan: withAlpha(pal.bg, 0.30)
     )
     rdText(canvas: canvas,
-        text: "KM/H", x: 375.9, y: 288.3,
+        text: "KM/H", x: 375.9, y: 297.3,
         size: 24.0, weight: DashFontWeight.heavy, color: pal.white,
         align: DashTextAlign.left, skew: -0.14, kern: 1.0
     )
     rdText(canvas: canvas,
-        text: "時速", x: 447.2, y: 291.7,
+        text: "時速", x: 455.0, y: 300.7,
         size: 14.0, weight: DashFontWeight.bold, color: pal.orange,
         align: DashTextAlign.left
     )
@@ -978,15 +980,16 @@ private func rdGearBlock(
     let halfW = strLen(label) > 1 ? 34.0 : 20.0
     rdScanlines(canvas: canvas, x: cx - halfW, y: cy - 30.0, w: halfW * 2.0, h: 60.0, color: withAlpha(pal.bg, 0.30), period: 2.8, thick: 1.3)
 
+    // 中英文上下两行居中，避免 1.15 倍后在同一行首尾相撞。
     rdText(canvas: canvas,
-        text: gear.chineseTag, x: cx - 6.0, y: lay.gearLabelY,
+        text: gear.chineseTag, x: cx, y: lay.gearLabelY - 2.0,
         size: 15.0, weight: DashFontWeight.bold, color: gear.primary,
         align: DashTextAlign.center
     )
     rdText(canvas: canvas,
-        text: gear.englishTag, x: cx + 30.0, y: lay.gearLabelY + 3.0,
+        text: gear.englishTag, x: cx, y: lay.gearLabelY + 16.0,
         size: 10.0, weight: DashFontWeight.bold, color: withAlpha(gear.primary, 0.85),
-        align: DashTextAlign.left, kern: 0.6
+        align: DashTextAlign.center, kern: 0.6
     )
 }
 
@@ -1003,7 +1006,7 @@ private func rdOutputBlock(canvas: DashCanvas, lay: RdLayout, pal: RdPalette, kw
         align: DashTextAlign.left
     )
     rdText(canvas: canvas,
-        text: "OUTPUT", x: lay.outLabelX + 26.0, y: 241.0,
+        text: "OUTPUT", x: lay.outLabelX + 38.0, y: 241.0,
         size: 10.0, weight: DashFontWeight.bold, color: pal.orangeDim,
         align: DashTextAlign.left, kern: 0.6
     )
@@ -1032,7 +1035,7 @@ private func rdOutputBlock(canvas: DashCanvas, lay: RdLayout, pal: RdPalette, kw
         align: DashTextAlign.left
     )
     rdText(canvas: canvas,
-        text: fmt1(dAbs(peakKw)) + " kW", x: lay.outLabelX + 24.0, y: 315.0,
+        text: fmt1(dAbs(peakKw)) + " kW", x: lay.outLabelX + 34.0, y: 315.0,
         size: 11.0, weight: DashFontWeight.bold, color: pal.white,
         align: DashTextAlign.left
     )
@@ -1127,7 +1130,7 @@ private func rdTireCell(
     if hasData {
         let v = dAbs(bar)
         rdText(canvas: canvas,
-            text: fmt1(v), x: x + 52.0, y: 439.0,
+            text: fmt1(v), x: x + 61.0, y: 439.0,
             size: 17.0, weight: DashFontWeight.heavy, color: pal.white,
             align: DashTextAlign.right, monoDigits: true, skew: -0.20
         )
@@ -1138,7 +1141,7 @@ private func rdTireCell(
         )
     } else {
         rdText(canvas: canvas,
-            text: "--.-", x: x + 52.0, y: 437.0,
+            text: "--.-", x: x + 61.0, y: 437.0,
             size: 17.0, weight: DashFontWeight.heavy, color: withAlpha(pal.white, 0.38),
             align: DashTextAlign.right, skew: -0.20
         )
@@ -1214,7 +1217,7 @@ private func rdBottomRow(
 
     // 里程（无总里程数据源，显示本次行程）
     rdText(canvas: canvas,
-        text: "TRIP", x: 713.5, y: 440.0,
+        text: "TRIP", x: 690.0, y: 440.0,
         size: 11.0, weight: DashFontWeight.heavy, color: pal.orange,
         align: DashTextAlign.left, kern: 0.8
     )
@@ -1240,7 +1243,7 @@ private func rdSyncOverlay(canvas: DashCanvas, pal: RdPalette, pct: Double, rele
         align: DashTextAlign.left
     )
     rdText(canvas: canvas,
-        text: releasing ? "SYNC RELEASE" : "SYNC RATIO", x: 232.0, y: 366.0,
+        text: releasing ? "SYNC RELEASE" : "SYNC RATIO", x: 165.9, y: 337.0,
         size: 10.0, weight: DashFontWeight.bold, color: withAlpha(pal.green, 0.80),
         align: DashTextAlign.left, kern: 0.8
     )
@@ -1268,12 +1271,12 @@ private func rdParkOverlay(canvas: DashCanvas, pal: RdPalette, gx0: Double, gy0:
     canvas.fillRect(rect: tag, color: rgba(18.0, 8.0, 28.0, 0.92))
     canvas.strokePath(path: rdRectPath(rect: tag), color: pal.orange, lineWidth: 1.4, cap: DashLineCap.butt, join: DashLineJoin.miter, dash: nil)
     rdText(canvas: canvas,
-        text: "駐車", x: 396.0, y: 62.5,
+        text: "駐車", x: 390.0, y: 62.5,
         size: 15.0, weight: DashFontWeight.heavy, color: pal.orange,
         align: DashTextAlign.center
     )
     rdText(canvas: canvas,
-        text: "PARK", x: 436.0, y: 63.0,
+        text: "PARK", x: 446.0, y: 63.0,
         size: 12.0, weight: DashFontWeight.heavy, color: pal.white,
         align: DashTextAlign.center, kern: 1.2
     )
@@ -1331,8 +1334,8 @@ private func rdAlertScene(
     rdHazardBand(canvas: canvas, x: gx0, y: topY, w: gw, h: 9.0, color: withAlpha(pal.orange, 0.55), period: 22.4, stripe: 10.7)
     rdHazardBand(canvas: canvas, x: gx0, y: topY + topH - 9.0, w: gw, h: 9.0, color: withAlpha(pal.orange, 0.55), period: 22.4, stripe: 10.7)
     let rowSize = dMax(16.0, (topH - 22.0) * 0.42)
-    let periodA = toDouble(strLen(rowA)) * rowSize * 0.92
-    let periodB = toDouble(strLen(rowB)) * rowSize * 0.92
+    let periodA = toDouble(strLen(rowA)) * rowSize * 0.92 * rdFontScale
+    let periodB = toDouble(strLen(rowB)) * rowSize * 0.92 * rdFontScale
     let offA = dRem(dAbs(now) * 46.0, dMax(60.0, periodA))
     let offB = dRem(dAbs(now) * 38.0, dMax(60.0, periodB))
     rdText(canvas: canvas,
@@ -1353,7 +1356,7 @@ private func rdAlertScene(
     rdHazardBand(canvas: canvas, x: gx0, y: botY, w: gw, h: 9.0, color: withAlpha(pal.orange, 0.55), period: 22.4, stripe: 10.7)
     rdHazardBand(canvas: canvas, x: gx0, y: botY + botH - 9.0, w: gw, h: 9.0, color: withAlpha(pal.orange, 0.55), period: 22.4, stripe: 10.7)
     let bSize = 15.0
-    let periodC = toDouble(strLen(rowA)) * bSize * 0.92
+    let periodC = toDouble(strLen(rowA)) * bSize * 0.92 * rdFontScale
     let offC = dRem(dAbs(now) * 52.0, dMax(60.0, periodC))
     rdText(canvas: canvas,
         text: rowA + rowA + rowA, x: -offC, y: botY + 9.0 + bSize * 0.66,
@@ -1366,13 +1369,14 @@ private func rdAlertScene(
         canvas: canvas, value: speed, cells: 3, rightX: 592.4, top: 111.7, u: 2.331,
         bright: pal.white, ghost: mixColor(bg, pal.white, 0.10), scan: withAlpha(bg, 0.30)
     )
+    // 放大后的单位移到巨型车速右侧独立成两行，避免夹在数字与底部警戒带之间。
     rdText(canvas: canvas,
-        text: "KM/H", x: 352.6, y: 378.3,
+        text: "KM/H", x: 620.0, y: 320.0,
         size: 32.0, weight: DashFontWeight.heavy, color: pal.white,
         align: DashTextAlign.left, skew: -0.14, kern: 1.2
     )
     rdText(canvas: canvas,
-        text: "時速", x: 447.0, y: 381.0,
+        text: "時速", x: 620.0, y: 356.0,
         size: 18.0, weight: DashFontWeight.bold, color: pal.orange,
         align: DashTextAlign.left
     )
@@ -1965,9 +1969,9 @@ private func rdShiftBanner(
     )
 
     // 右侧三行：舊檔 / 新檔 / 同步
-    let rowX = x0 + 329.4
-    let letterX = x0 + 366.0
-    let nameX = x0 + 385.0
+    let rowX = x0 + 348.0
+    let letterX = x0 + 384.0
+    let nameX = x0 + 403.0
     let rowSize = 11.0
     rdText(canvas: canvas,
         text: "舊檔", x: rowX, y: 172.9,
@@ -2011,8 +2015,8 @@ private func rdShiftBanner(
     )
 
     // 进度条
-    let pbX = x0 + 330.3
-    let pbW = 126.9
+    let pbX = x0 + 349.0
+    let pbW = 108.2
     let pbY = 244.2
     let pbH = 9.1
     canvas.fillRect(rect: DashRect(x: pbX, y: pbY, width: pbW, height: pbH), color: withAlpha(rgba(255.0, 255.0, 255.0), 0.10 * alpha))
@@ -2142,7 +2146,7 @@ private func rdBootChecklist(canvas: DashCanvas, pal: RdPalette, elapsed: Double
         let cy = y0 + toDouble(i) * pitch
         let t = elapsed - (0.08 + toDouble(i) * 0.13)
         if t >= 0.0 {
-            let labelEnd = rdBootLabelEnd(i)
+            let labelEnd = x0 + (rdBootLabelEnd(i) - x0) * rdFontScale
             rdText(canvas: canvas,
                 text: rdBootLabel(i), x: x0, y: cy,
                 size: size, weight: DashFontWeight.bold, color: pal.orange,
@@ -2283,7 +2287,7 @@ private func rdBootEngage(
         align: DashTextAlign.left
     )
     rdText(canvas: canvas,
-        text: "ENGAGE", x: 286.0, y: 376.0,
+        text: "ENGAGE", x: 320.0, y: 376.0,
         size: 22.0, weight: DashFontWeight.bold, color: withAlpha(pal.orange, fade),
         align: DashTextAlign.left, kern: 1.5
     )
@@ -2336,12 +2340,18 @@ private func rdNitroRow(
     plate: DashColor,
     ink: DashColor
 ) {
-    let plateH = size * 1.16
+    // 字号放大后，字板、词距、组周期和滚动偏移必须同比放大，否则相邻词会叠字。
+    let plateH = size * rdFontScale * 1.16
+    let drawWordAW = wordAW * rdFontScale
+    let drawWordBX = wordBX * rdFontScale
+    let drawWordBW = wordBW * rdFontScale
+    let drawPeriod = period * rdFontScale
+    let drawOffset = offset * rdFontScale
     var k = -1
-    while toDouble(k) * period - offset < gw + period {
-        let bx = gx0 + toDouble(k) * period - offset
+    while toDouble(k) * drawPeriod - drawOffset < gw + drawPeriod {
+        let bx = gx0 + toDouble(k) * drawPeriod - drawOffset
         canvas.fillRect(
-            rect: DashRect(x: bx - 5.0, y: cy - plateH * 0.5, width: wordAW + 10.0, height: plateH),
+            rect: DashRect(x: bx - 5.0, y: cy - plateH * 0.5, width: drawWordAW + 10.0, height: plateH),
             color: plate
         )
         rdText(canvas: canvas,
@@ -2351,11 +2361,11 @@ private func rdNitroRow(
         )
         if strLen(wordB) > 0 {
             canvas.fillRect(
-                rect: DashRect(x: bx + wordBX - 5.0, y: cy - plateH * 0.5, width: wordBW + 10.0, height: plateH),
+                rect: DashRect(x: bx + drawWordBX - 5.0, y: cy - plateH * 0.5, width: drawWordBW + 10.0, height: plateH),
                 color: plate
             )
             rdText(canvas: canvas,
-                text: wordB, x: bx + wordBX, y: cy,
+                text: wordB, x: bx + drawWordBX, y: cy,
                 size: size, weight: DashFontWeight.heavy, color: ink,
                 align: DashTextAlign.left
             )
@@ -2532,13 +2542,14 @@ public func drawRideDashNitroEffect(canvas: DashCanvas, ctx: NitroEffectContext)
         rightX: dLerp(536.0, 592.4, zoomK), top: dLerp(110.0, 111.7, zoomK), u: speedU,
         bright: pal.white, ghost: mixColor(bg, pal.white, 0.10), scan: withAlpha(bg, 0.30)
     )
+    // 放大后的单位移到巨型车速右侧独立成两行，避免夹在数字与底部警戒带之间。
     rdText(canvas: canvas,
-        text: "KM/H", x: 352.6, y: 378.3,
+        text: "KM/H", x: 620.0, y: 320.0,
         size: 32.0, weight: DashFontWeight.heavy, color: pal.white,
         align: DashTextAlign.left, skew: -0.14, kern: 1.2
     )
     rdText(canvas: canvas,
-        text: "時速", x: 447.0, y: 381.0,
+        text: "時速", x: 620.0, y: 356.0,
         size: 18.0, weight: DashFontWeight.bold, color: pal.orange,
         align: DashTextAlign.left
     )
