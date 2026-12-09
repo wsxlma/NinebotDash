@@ -151,12 +151,12 @@ private func rdNitroText(
     weight: DashFontWeight,
     color: DashColor,
     align: DashTextAlign,
-    kern: Double = 0.0,
-    skew: Double = 0.0
+    skew: Double = 0.0,
+    kern: Double = 0.0
 ) {
     canvas.drawText(
         text: text, x: x, y: y, size: size * rdNitroFontScale, weight: weight, color: color, align: align,
-        kern: kern, skew: skew
+        skew: skew, kern: kern
     )
 }
 
