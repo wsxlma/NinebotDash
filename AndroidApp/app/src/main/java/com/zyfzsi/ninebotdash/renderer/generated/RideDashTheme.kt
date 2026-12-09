@@ -481,9 +481,12 @@ private fun rdStatusRow(canvas: DashCanvas, lay: RdLayout, pal: RdPalette, clock
 
 // MARK: - 左侧电量块
 
-private fun rdLeftBlock(canvas: DashCanvas, pal: RdPalette, pct: Int, hasPct: Boolean, rangeKm: Double, hasRange: Boolean, nitroPct: Double, hasNitro: Boolean, powerFrac: Double) {
+private fun rdLeftBlock(canvas: DashCanvas, pal: RdPalette, pct: Int, hasPct: Boolean, voltText: String, rangeKm: Double, hasRange: Boolean, nitroPct: Double, hasNitro: Boolean, powerFrac: Double) {
     canvas.drawText( text = "內部電源", x = 74.0, y = 110.0, size = 14.0, weight = DashFontWeight.BOLD, color = pal.orange, align = DashTextAlign.LEFT )
     canvas.drawText( text = "BATTERY", x = 118.0, y = 110.5, size = 10.0, weight = DashFontWeight.BOLD, color = pal.orangeDim, align = DashTextAlign.LEFT, kern = 0.6 )
+    if (strLen(voltText) > 0) {
+        canvas.drawText( text = voltText, x = 173.0, y = 110.5, size = 10.0, weight = DashFontWeight.BOLD, color = pal.orangeDim, align = DashTextAlign.LEFT, kern = 0.4 )
+    }
 
     // 功率标签 + 左缘竖条
     canvas.drawText( text = "功率", x = 12.0, y = 161.5, size = 24.0, weight = DashFontWeight.HEAVY, color = pal.orange, align = DashTextAlign.LEFT )
@@ -953,7 +956,13 @@ fun drawRideDashTheme(canvas: DashCanvas, powerFX: PowerFXState, reactiveFX: Rea
             rangeKm = r
             hasRange = true
         }
-        rdLeftBlock( canvas = canvas, pal = pal, pct = pct, hasPct = hasPct, rangeKm = rangeKm, hasRange = hasRange, nitroPct = s.nitro.levelPercent, hasNitro = s.nitro.hasTank, powerFrac = ctx.fx.loadOutFrac )
+        var voltText = ""
+        val _opt6 = resolveBatteryPresentation(s = s).voltageText
+        if (_opt6 != null) {
+            val vt = _opt6
+            voltText = vt
+        }
+        rdLeftBlock( canvas = canvas, pal = pal, pct = pct, hasPct = hasPct, voltText = voltText, rangeKm = rangeKm, hasRange = hasRange, nitroPct = s.nitro.levelPercent, hasNitro = s.nitro.hasTank, powerFrac = ctx.fx.loadOutFrac )
 
         // 主车速
         rdSpeedBlock(canvas = canvas, pal = pal, speed = speedInt)
@@ -973,9 +982,9 @@ fun drawRideDashTheme(canvas: DashCanvas, powerFX: PowerFXState, reactiveFX: Rea
         // 输出块
         var kw = 0.0
         var hasPower = false
-        val _opt6 = s.vehiclePowerWatts
-        if (_opt6 != null) {
-            val w = _opt6
+        val _opt7 = s.vehiclePowerWatts
+        if (_opt7 != null) {
+            val w = _opt7
             kw = w / 1000.0
             hasPower = true
         }
@@ -989,24 +998,24 @@ fun drawRideDashTheme(canvas: DashCanvas, powerFX: PowerFXState, reactiveFX: Rea
         var frontTemp = 0.0
         var rearBar = 0.0
         var rearTemp = 0.0
-        val _opt7 = ctx.effectiveTires.frontPressureBar
-        if (_opt7 != null) {
-            val v = _opt7
-            frontBar = v
-        }
-        val _opt8 = ctx.effectiveTires.frontTemperatureC
+        val _opt8 = ctx.effectiveTires.frontPressureBar
         if (_opt8 != null) {
             val v = _opt8
-            frontTemp = v
+            frontBar = v
         }
-        val _opt9 = ctx.effectiveTires.rearPressureBar
+        val _opt9 = ctx.effectiveTires.frontTemperatureC
         if (_opt9 != null) {
             val v = _opt9
-            rearBar = v
+            frontTemp = v
         }
-        val _opt10 = ctx.effectiveTires.rearTemperatureC
+        val _opt10 = ctx.effectiveTires.rearPressureBar
         if (_opt10 != null) {
             val v = _opt10
+            rearBar = v
+        }
+        val _opt11 = ctx.effectiveTires.rearTemperatureC
+        if (_opt11 != null) {
+            val v = _opt11
             rearTemp = v
         }
         rdBottomRow( canvas = canvas, pal = pal, frontBar = frontBar, frontTemp = frontTemp, rearBar = rearBar, rearTemp = rearTemp, hasTires = ctx.effectiveTires.hasSamples, history = s.speedHistory, tripKm = s.tripDistanceKm )

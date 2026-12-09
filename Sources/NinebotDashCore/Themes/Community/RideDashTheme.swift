@@ -647,6 +647,7 @@ private func rdLeftBlock(
     pal: RdPalette,
     pct: Int,
     hasPct: Bool,
+    voltText: String,
     rangeKm: Double,
     hasRange: Bool,
     nitroPct: Double,
@@ -663,6 +664,13 @@ private func rdLeftBlock(
         size: 10.0, weight: DashFontWeight.bold, color: pal.orangeDim,
         align: DashTextAlign.left, kern: 0.6
     )
+    if strLen(voltText) > 0 {
+        canvas.drawText(
+            text: voltText, x: 173.0, y: 110.5,
+            size: 10.0, weight: DashFontWeight.bold, color: pal.orangeDim,
+            align: DashTextAlign.left, kern: 0.4
+        )
+    }
 
     // 功率标签 + 左缘竖条
     canvas.drawText(
@@ -1368,9 +1376,14 @@ public func drawRideDashTheme(
             rangeKm = r
             hasRange = true
         }
+        var voltText = ""
+        if let vt = resolveBatteryPresentation(s: s).voltageText {
+            voltText = vt
+        }
         rdLeftBlock(
             canvas: canvas, pal: pal,
             pct: pct, hasPct: hasPct,
+            voltText: voltText,
             rangeKm: rangeKm, hasRange: hasRange,
             nitroPct: s.nitro.levelPercent, hasNitro: s.nitro.hasTank,
             powerFrac: ctx.fx.loadOutFrac
