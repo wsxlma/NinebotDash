@@ -3128,34 +3128,39 @@ class DashboardRuntime private constructor(private val appContext: Context) {
                 voiceCoach.consume(navOut.hudState)
             }
 
-            // Amap weather + rain alert (Spec §5.2): background refresh every 15 min, same Key as navigation.
+            // 高德天气独立刷新：降雨提醒开关只控制提醒，不再切断气温数据。
             val weatherGcj = wgsPt?.let { GeoCoordMath.wgs84ToGcj02(it) }
-            if (curKey.isNotEmpty() && _uiState.value.weatherAlertEnabled) {
+            if (curKey.isNotEmpty()) {
                 if (weatherGcj != null && weatherService.needsRefresh(curKey, weatherGcj, now)) {
                     weatherService.markAttempt(curKey, now)
                     weatherExecutor.execute { weatherService.refreshBlocking(curKey, weatherGcj) }
                 }
-                snap = snap.copy(weather = weatherService.current)
+                val reading = weatherService.current
+                snap = snap.copy(
+                    weather = if (_uiState.value.weatherAlertEnabled) {
+                        reading
+                    } else {
+                        reading.copy(rainAlert = WeatherReading.ALERT_NONE, alertText = "", alertSinceSec = 0.0)
+                    }
+                )
             }
             demoWeatherSinceSec = 0.0
-        } else if (_uiState.value.weatherAlertEnabled) {
-            // Simulated ride: sample banner only while the rain alert switch is on.
+        } else {
+            // 模拟骑行始终提供示例气温；降雨提醒仍由独立开关控制。
             renderer.setDynamicMapBackdrop(null)
             if (demoWeatherSinceSec <= 0.0) {
                 demoWeatherSinceSec = snap.timestampMs / 1000.0
             }
+            val weatherAlert = _uiState.value.weatherAlertEnabled
             snap = snap.copy(
                 weather = WeatherReading(
                     conditionText = "多云",
                     temperatureC = 18.0,
-                    rainAlert = WeatherReading.ALERT_RAIN_LATER,
-                    alertText = "今天白天有小雨 · 记得带雨具",
-                    alertSinceSec = demoWeatherSinceSec
+                    rainAlert = if (weatherAlert) WeatherReading.ALERT_RAIN_LATER else WeatherReading.ALERT_NONE,
+                    alertText = if (weatherAlert) "今天白天有小雨 · 记得带雨具" else "",
+                    alertSinceSec = if (weatherAlert) demoWeatherSinceSec else 0.0
                 )
             )
-        } else {
-            renderer.setDynamicMapBackdrop(null)
-            demoWeatherSinceSec = 0.0
         }
 
         lastRenderedSnapshot = snap

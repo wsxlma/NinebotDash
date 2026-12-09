@@ -281,6 +281,101 @@ private fun rdHexGrid(canvas: DashCanvas, w: Double, h: Double, line: DashColor,
     canvas.strokePath(path = accents, color = accent, lineWidth = 1.4, cap = DashLineCap.BUTT, join = DashLineJoin.MITER, dash = null)
 }
 
+// 能量回收蜂巢波：绿色蜂窝从车速中心逐圈向外扩散，强度跟随回收功率。
+// 路径按亮度分三档合批，避免逐蜂窝绘制造成额外绘制开销。
+private fun rdHexWave(canvas: DashCanvas, w: Double, h: Double, phase: Double, strength: Double, color: DashColor) {
+    if (strength <= 0.006) {
+        return
+    }
+    val r = 32.56
+    val colW = 56.4
+    val rowH = 48.75
+    val cols = ceilInt(w / colW) + 2
+    val rows = ceilInt(h / rowH) + 2
+    val centerX = w * 0.5
+    val centerY = h * 0.5
+    val fill0 = DashPath()
+    val fill1 = DashPath()
+    val fill2 = DashPath()
+    val line0 = DashPath()
+    val line1 = DashPath()
+    val line2 = DashPath()
+    var row = 0
+    while (row < rows) {
+        var col = 0
+        while (col < cols) {
+            val cx = toDouble(col) * colW + (if (row % 2 == 1) colW * 0.5 else 0.0) - colW * 0.5
+            val cy = toDouble(row) * rowH - rowH
+            val ax = dAbs(cx - centerX)
+            val ay = dAbs(cy - centerY)
+            val major = dMax(ax, ay)
+            val minor = dMin(ax, ay)
+            // 八方向径向近似，避免跨平台子集依赖 sqrt。
+            val dist = major * 0.9604 + minor * 0.3978
+            val tail = dRem(phase - dist / 230.0 + 20.0, 1.0)
+            var glow = 0.0
+            if (tail < 0.34) {
+                glow = (1.0 - tail / 0.34) * strength
+            }
+            if (glow > 0.025) {
+                val seed = row * 37 + col * 11
+                glow = glow * (0.82 + 0.18 * hashUnit(seed, 19))
+                val bucket = if (glow >= 0.48) 2 else (if (glow >= 0.18) 1 else 0)
+                var i = 0
+                while (i < 6) {
+                    val a = (-90.0 + 60.0 * toDouble(i)) * DASH_PI / 180.0
+                    val x = cx + (r - 0.8) * dCos(a)
+                    val y = cy + (r - 0.8) * dSin(a)
+                    if (bucket == 2) {
+                        if (i == 0) {
+                            fill2.moveTo(x, y)
+                            line2.moveTo(x, y)
+                        } else {
+                            fill2.lineTo(x, y)
+                            line2.lineTo(x, y)
+                        }
+                    } else if (bucket == 1) {
+                        if (i == 0) {
+                            fill1.moveTo(x, y)
+                            line1.moveTo(x, y)
+                        } else {
+                            fill1.lineTo(x, y)
+                            line1.lineTo(x, y)
+                        }
+                    } else {
+                        if (i == 0) {
+                            fill0.moveTo(x, y)
+                            line0.moveTo(x, y)
+                        } else {
+                            fill0.lineTo(x, y)
+                            line0.lineTo(x, y)
+                        }
+                    }
+                    i += 1
+                }
+                if (bucket == 2) {
+                    fill2.close()
+                    line2.close()
+                } else if (bucket == 1) {
+                    fill1.close()
+                    line1.close()
+                } else {
+                    fill0.close()
+                    line0.close()
+                }
+            }
+            col += 1
+        }
+        row += 1
+    }
+    canvas.fillPath(path = fill0, color = withAlpha(color, 0.07 * strength))
+    canvas.fillPath(path = fill1, color = withAlpha(color, 0.14 * strength))
+    canvas.fillPath(path = fill2, color = withAlpha(color, 0.24 * strength))
+    canvas.strokePath(path = line0, color = withAlpha(color, 0.28 * strength), lineWidth = 1.3, cap = DashLineCap.BUTT, join = DashLineJoin.MITER, dash = null)
+    canvas.strokePath(path = line1, color = withAlpha(color, 0.56 * strength), lineWidth = 1.6, cap = DashLineCap.BUTT, join = DashLineJoin.MITER, dash = null)
+    canvas.strokePath(path = line2, color = withAlpha(color, 0.88 * strength), lineWidth = 2.0, cap = DashLineCap.BUTT, join = DashLineJoin.MITER, dash = null)
+}
+
 private fun rdHazardBand(canvas: DashCanvas, x: Double, y: Double, w: Double, h: Double, color: DashColor, period: Double, stripe: Double) {
     val p = DashPath()
     val slant = h
@@ -840,6 +935,9 @@ private class RdState {
     var bootActive: Boolean = false
     var bootElapsed: Double = 99.0
     var lastMainPowerOn: Boolean = true
+    var hexPhase: Double = 0.0
+    var hexRegenMix: Double = 0.0
+    var hexOutputMix: Double = 0.0
 }
 
 private val rdState = RdState()
@@ -912,6 +1010,17 @@ fun drawRideDashTheme(canvas: DashCanvas, powerFX: PowerFXState, reactiveFX: Rea
     val speedInt = iMax(0, roundInt(s.speedKmh))
     val warn = ctx.fx.loadOutFrac >= 0.96 || ctx.fx.speedFrac >= 0.96
     val parked = !powerOn
+    val powerMoving = dAbs(s.speedKmh) >= 0.3 && powerOn
+    val regenTarget = if (powerMoving) dClamp(ctx.fx.loadRegenFrac * 1.35, 0.0, 1.0) else 0.0
+    val outputTarget = if (powerMoving) dClamp(ctx.fx.loadOutFrac * 0.62, 0.0, 0.62) else 0.0
+    if (ctx.fx.didSnap) {
+        rdState.hexRegenMix = regenTarget
+        rdState.hexOutputMix = outputTarget
+    } else {
+        rdState.hexRegenMix = reactiveExpEase(rdState.hexRegenMix, regenTarget, ctx.fx.dt,if (regenTarget > rdState.hexRegenMix) 0.10 else 0.20)
+        rdState.hexOutputMix = reactiveExpEase(rdState.hexOutputMix, outputTarget, ctx.fx.dt,if (outputTarget > rdState.hexOutputMix) 0.12 else 0.22)
+    }
+    rdState.hexPhase = dRem(rdState.hexPhase + ctx.fx.dt * (0.46 + 0.72 * dMax(rdState.hexRegenMix, rdState.hexOutputMix)), 10000.0)
 
     // 开机自检状态机：投送建立（dashboardConnected 由 false→true）或整车电源 OFF→ON 时播放。
     // 静态单帧快照 / 画廊预览 / 屏幕切换走冷启动分支，不触发开机动效。
@@ -967,6 +1076,15 @@ fun drawRideDashTheme(canvas: DashCanvas, powerFX: PowerFXState, reactiveFX: Rea
         canvas.save()
         canvas.translate(dx = gx0, dy = gy0)
         rdHexGrid(canvas = canvas, w = gw, h = gh, line = pal.hexLine, accent = pal.hexFill, accentFill = pal.hexAccentFill)
+        // 输出：橙色弱波；回收：绿色强波；换挡：新档位颜色的快速扩散波。
+        rdHexWave(canvas = canvas, w = gw, h = gh, phase = rdState.hexPhase, strength = rdState.hexOutputMix, color = pal.orange)
+        rdHexWave(canvas = canvas, w = gw, h = gh, phase = rdState.hexPhase + 0.18, strength = rdState.hexRegenMix, color = pal.green)
+        val hexShiftT = ctx.fx.gearShiftElapsedSec
+        if (hexShiftT >= 0.0 && hexShiftT < 0.95 && strLen(ctx.fx.activeGearLabel) > 0) {
+            val shiftGear = rdResolveGear(label = ctx.fx.activeGearLabel)
+            val shiftStrength = dClamp(1.0 - hexShiftT / 0.95, 0.0, 1.0) * 0.95
+            rdHexWave(canvas = canvas, w = gw, h = gh, phase = 0.08 + hexShiftT * 1.85, strength = shiftStrength, color = shiftGear.primary)
+        }
         canvas.restore()
         canvas.fillRect(rect = DashRect(x = gx0, y = lay.bandTopY, width = gw, height = 1.7), color = withAlpha(pal.orange, 0.45))
         rdHazardBand(canvas = canvas, x = gx0, y = lay.bandTopY + 3.2, w = gw, h = 13.0, color = pal.band, period = 22.4, stripe = 10.7)
@@ -1031,13 +1149,14 @@ fun drawRideDashTheme(canvas: DashCanvas, powerFX: PowerFXState, reactiveFX: Rea
         val _opt7 = s.vehiclePowerWatts
         if (_opt7 != null) {
             val w = _opt7
-            kw = w / 1000.0
+            // 部分控制器停车后仍回报最后一次功率；静止时电机输出与回收都按 0 显示。
+            kw = if (powerMoving) w / 1000.0 else 0.0
             hasPower = true
         }
         rdOutputBlock(canvas = canvas, lay = lay, pal = pal, kw = kw, hasPower = hasPower, peakKw = s.peakPowerWatts / 1000.0)
 
-        // 量程条
-        rdRangeBar(canvas = canvas, lay = lay, pal = pal, outFrac = ctx.fx.loadOutFrac, regenFrac = ctx.fx.loadRegenFrac)
+        // 量程条与读数共用同一清零条件，避免停车后仍停留在最后的输出 / 回收值。
+        rdRangeBar( canvas = canvas, lay = lay, pal = pal, outFrac = if (powerMoving) ctx.fx.loadOutFrac else 0.0, regenFrac = if (powerMoving) ctx.fx.loadRegenFrac else 0.0)
 
         // 底栏
         var frontBar = 0.0
