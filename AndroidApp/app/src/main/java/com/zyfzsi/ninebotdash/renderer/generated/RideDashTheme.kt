@@ -163,7 +163,8 @@ private data class RdLayout(
     val rangeY1: Double,
     val alertTopY: Double,
     val alertTopH: Double,
-    val bannerX0: Double
+    val bannerX0: Double,
+    val bootShiftX: Double
 )
 
 private fun rdLayout(sp: DashScreenProfile, uni: Double, offX: Double, offY: Double): RdLayout {
@@ -187,13 +188,13 @@ private fun rdLayout(sp: DashScreenProfile, uni: Double, offX: Double, offY: Dou
         val bandH = 18.0
         val statusCy = bandY + bandH + 17.0
         val gearCy = keepY1 + 62.0
-        return RdLayout( bandTopY = bandY, bandTopH = bandH, statusCy = statusCy, readyCx = 424.0, readyCy = statusCy, tempRightX = keepX0 - 42.0, iconX = keepX0 - 30.0, gearCx = keepX0 + 54.0, gearCy = gearCy, gearR = 51.4, gearLabelY = gearCy + 66.0, outRightX = keepX0 - 28.0, outLabelX = keepX0 - 81.0, rangeX0 = 776.0, rangeX1 = 812.0, rangeY0 = keepY1 + 6.0, rangeY1 = 406.0, alertTopY = dMax(20.0, topShift + 2.0), alertTopH = 74.0, bannerX0 = dMax(20.0, keepX0 - 474.0) )
+        return RdLayout( bandTopY = bandY, bandTopH = bandH, statusCy = statusCy, readyCx = 424.0, readyCy = statusCy, tempRightX = keepX0 - 42.0, iconX = keepX0 - 30.0, gearCx = keepX0 + 54.0, gearCy = gearCy, gearR = 51.4, gearLabelY = gearCy + 66.0, outRightX = keepX0 - 28.0, outLabelX = keepX0 - 81.0, rangeX0 = 776.0, rangeX1 = 812.0, rangeY0 = keepY1 + 6.0, rangeY1 = 406.0, alertTopY = dMax(20.0, topShift + 2.0), alertTopH = 74.0, bannerX0 = dMax(20.0, keepX0 - 474.0), bootShiftX = dMin(0.0, keepX0 - 8.0 - 784.0) )
     }
 
     val shift = dMax(0.0, topShift - 2.0)
     val bandY = 30.8 + shift
     val statusCy = 16.2 + shift
-    return RdLayout( bandTopY = bandY, bandTopH = 20.8, statusCy = statusCy, readyCx = 424.0, readyCy = 15.5 + shift, tempRightX = 792.0, iconX = 807.3, gearCx = 665.0, gearCy = 162.6, gearR = 51.4, gearLabelY = 208.7, outRightX = 653.8, outLabelX = 602.4, rangeX0 = 776.0, rangeX1 = 813.0, rangeY0 = 35.0 + shift, rangeY1 = 408.0, alertTopY = 20.0 + shift, alertTopH = 87.0, bannerX0 = 185.0 )
+    return RdLayout( bandTopY = bandY, bandTopH = 20.8, statusCy = statusCy, readyCx = 424.0, readyCy = 15.5 + shift, tempRightX = 792.0, iconX = 807.3, gearCx = 665.0, gearCy = 162.6, gearR = 51.4, gearLabelY = 208.7, outRightX = 653.8, outLabelX = 602.4, rangeX0 = 776.0, rangeX1 = 813.0, rangeY0 = 35.0 + shift, rangeY1 = 408.0, alertTopY = 20.0 + shift, alertTopH = 87.0, bannerX0 = 185.0, bootShiftX = 0.0 )
 }
 
 // MARK: - 基础绘制
@@ -961,7 +962,7 @@ fun drawRideDashTheme(canvas: DashCanvas, powerFX: PowerFXState, reactiveFX: Rea
     canvas.scale(sx = uni, sy = uni)
 
     if (rdState.bootActive) {
-        rdBootPage( canvas = canvas, pal = pal, elapsed = rdState.bootElapsed, gx0 = gx0, gy0 = gy0, gw = gw, gh = gh )
+        rdBootPage( canvas = canvas, pal = pal, elapsed = rdState.bootElapsed, gx0 = gx0, gy0 = gy0, gw = gw, gh = gh, shiftX = lay.bootShiftX )
     } else {
         canvas.save()
         canvas.translate(dx = gx0, dy = gy0)
@@ -1451,8 +1452,10 @@ private fun rdBootChecklist(canvas: DashCanvas, pal: RdPalette, elapsed: Double)
     }
 }
 
-private fun rdBootTriCore(canvas: DashCanvas, pal: RdPalette, elapsed: Double) {
+private fun rdBootTriCore(canvas: DashCanvas, pal: RdPalette, elapsed: Double, shiftX: Double) {
     val ink = rgba(26.0, 10.0, 4.0)
+    canvas.save()
+    canvas.translate(dx = shiftX, dy = 0.0)
     canvas.drawText( text = "三核表決 TRI-CORE VOTE", x = 553.0, y = 89.2, size = 11.0, weight = DashFontWeight.BOLD, color = pal.orange, align = DashTextAlign.LEFT, kern = 0.6 )
     var i = 0
     while (i < 3) {
@@ -1493,6 +1496,7 @@ private fun rdBootTriCore(canvas: DashCanvas, pal: RdPalette, elapsed: Double) {
         }
         i += 1
     }
+    canvas.restore()
 }
 
 private fun rdBootEngage(canvas: DashCanvas, pal: RdPalette, t: Double, gx0: Double, gy0: Double, gw: Double, gh: Double) {
@@ -1512,14 +1516,14 @@ private fun rdBootEngage(canvas: DashCanvas, pal: RdPalette, t: Double, gx0: Dou
     canvas.drawText( text = "ENGAGE", x = 286.0, y = 376.0, size = 22.0, weight = DashFontWeight.BOLD, color = withAlpha(pal.orange, fade), align = DashTextAlign.LEFT, kern = 1.5 )
 }
 
-private fun rdBootPage(canvas: DashCanvas, pal: RdPalette, elapsed: Double, gx0: Double, gy0: Double, gw: Double, gh: Double) {
+private fun rdBootPage(canvas: DashCanvas, pal: RdPalette, elapsed: Double, gx0: Double, gy0: Double, gw: Double, gh: Double, shiftX: Double) {
     if (elapsed < 2.3) {
         canvas.save()
         canvas.translate(dx = gx0, dy = gy0)
         rdHexGrid( canvas = canvas, w = gw, h = gh, line = pal.hexLine, accent = pal.hexFill, accentFill = pal.hexAccentFill )
         canvas.restore()
         rdBootChecklist(canvas = canvas, pal = pal, elapsed = elapsed)
-        rdBootTriCore(canvas = canvas, pal = pal, elapsed = elapsed)
+        rdBootTriCore(canvas = canvas, pal = pal, elapsed = elapsed, shiftX = shiftX)
     } else {
         rdBootEngage(canvas = canvas, pal = pal, t = elapsed - 2.3, gx0 = gx0, gy0 = gy0, gw = gw, gh = gh)
     }

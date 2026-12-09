@@ -245,6 +245,7 @@ private struct RdLayout {
     let alertTopY: Double
     let alertTopH: Double
     let bannerX0: Double
+    let bootShiftX: Double
 }
 
 private func rdLayout(sp: DashScreenProfile, uni: Double, offX: Double, offY: Double) -> RdLayout {
@@ -286,7 +287,8 @@ private func rdLayout(sp: DashScreenProfile, uni: Double, offX: Double, offY: Do
             rangeY1: 406.0,
             alertTopY: dMax(20.0, topShift + 2.0),
             alertTopH: 74.0,
-            bannerX0: dMax(20.0, keepX0 - 474.0)
+            bannerX0: dMax(20.0, keepX0 - 474.0),
+            bootShiftX: dMin(0.0, keepX0 - 8.0 - 784.0)
         )
     }
 
@@ -313,7 +315,8 @@ private func rdLayout(sp: DashScreenProfile, uni: Double, offX: Double, offY: Do
         rangeY1: 408.0,
         alertTopY: 20.0 + shift,
         alertTopH: 87.0,
-        bannerX0: 185.0
+        bannerX0: 185.0,
+        bootShiftX: 0.0
     )
 }
 
@@ -1382,7 +1385,7 @@ public func drawRideDashTheme(
     if rdState.bootActive {
         rdBootPage(
             canvas: canvas, pal: pal, elapsed: rdState.bootElapsed,
-            gx0: gx0, gy0: gy0, gw: gw, gh: gh
+            gx0: gx0, gy0: gy0, gw: gw, gh: gh, shiftX: lay.bootShiftX
         )
     } else {
         canvas.save()
@@ -1982,8 +1985,10 @@ private func rdBootChecklist(canvas: DashCanvas, pal: RdPalette, elapsed: Double
     }
 }
 
-private func rdBootTriCore(canvas: DashCanvas, pal: RdPalette, elapsed: Double) {
+private func rdBootTriCore(canvas: DashCanvas, pal: RdPalette, elapsed: Double, shiftX: Double) {
     let ink = rgba(26.0, 10.0, 4.0)
+    canvas.save()
+    canvas.translate(dx: shiftX, dy: 0.0)
     canvas.drawText(
         text: "三核表決 TRI-CORE VOTE", x: 553.0, y: 89.2,
         size: 11.0, weight: DashFontWeight.bold, color: pal.orange,
@@ -2044,6 +2049,7 @@ private func rdBootTriCore(canvas: DashCanvas, pal: RdPalette, elapsed: Double) 
         }
         i += 1
     }
+    canvas.restore()
 }
 
 private func rdBootEngage(
@@ -2100,7 +2106,8 @@ private func rdBootPage(
     gx0: Double,
     gy0: Double,
     gw: Double,
-    gh: Double
+    gh: Double,
+    shiftX: Double
 ) {
     if elapsed < 2.3 {
         canvas.save()
@@ -2111,7 +2118,7 @@ private func rdBootPage(
         )
         canvas.restore()
         rdBootChecklist(canvas: canvas, pal: pal, elapsed: elapsed)
-        rdBootTriCore(canvas: canvas, pal: pal, elapsed: elapsed)
+        rdBootTriCore(canvas: canvas, pal: pal, elapsed: elapsed, shiftX: shiftX)
     } else {
         rdBootEngage(canvas: canvas, pal: pal, t: elapsed - 2.3, gx0: gx0, gy0: gy0, gw: gw, gh: gh)
     }
