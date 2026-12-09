@@ -193,6 +193,7 @@ class DashboardFrameGate(idleKeepaliveInterval: Double = 0.5) {
         val telemetrySource: TelemetrySource,
         val bleConnected: Boolean,
         val dashboardConnected: Boolean,
+        val vehicleMainPowerOn: Boolean?,
         val maxScaleBucket: Int,
         val speedTenth: Int,
         val powerBucket: Int,
@@ -297,12 +298,16 @@ class DashboardFrameGate(idleKeepaliveInterval: Double = 0.5) {
         val gearHoldWindow = if (theme.capabilities.requiresNinebotBLE) 1.25 else 0.90
         val gearTransitionActive = (uptime - lastGearTransitionUptime) < gearHoldWindow
 
+        // 电源 / P 档切换和气温刷新都属于视觉状态变化，必须在停车时立即投送。
+        val weatherTemperatureKey = snapshot.weather.temperatureC?.let { (it * 10.0).roundToInt() } ?: -999
+
         val current = VisualState(
             theme = theme,
             isSimulated = snapshot.isSimulated,
             telemetrySource = snapshot.telemetrySource,
             bleConnected = snapshot.bleConnected,
             dashboardConnected = snapshot.dashboardConnected,
+            vehicleMainPowerOn = snapshot.vehicleMainPowerOn,
             maxScaleBucket = maxScale.roundToInt(),
             speedTenth = (speed * 10.0).roundToInt(),
             powerBucket = (watts / 15.0).roundToInt(),
@@ -331,7 +336,7 @@ class DashboardFrameGate(idleKeepaliveInterval: Double = 0.5) {
             } else 0,
             navRoadKey = if (navSessionActive) "${snapshot.navigation?.nextRoadName.orEmpty()}|${snapshot.navigation?.destinationName.orEmpty()}" else "",
             navSimpleMode = if (navSessionActive) (snapshot.navigation?.simpleMode ?: false) else false,
-            weatherKey = "${snapshot.weather.rainAlert}|${snapshot.weather.alertText}",
+            weatherKey = "${snapshot.weather.rainAlert}|${snapshot.weather.alertText}|${snapshot.weather.conditionText}|$weatherTemperatureKey",
             nitroActive = nitroActiveNow,
             nitroBucket = if (snapshot.nitro.isEnabled) snapshot.nitro.levelPercent.roundToInt() else -1,
             gearKey = currentGearKey

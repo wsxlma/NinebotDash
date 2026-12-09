@@ -50,6 +50,8 @@ class NitroOverlayFXState {
     var smoothedIntensity: Double = 1.0
     var wasActive: Boolean = false
     var lastThemeKey: String = ""
+    /// RIDE DASH 原厂氮气短脉冲的视觉续持时间，避免特效只闪一帧。
+    var rideDashHoldSec: Double = 0.0
 
 }
 
@@ -177,12 +179,33 @@ fun stepNitroOverlayFX(fx: NitroOverlayFXState, s: TelemetrySnapshot, themeKey: 
     val warpDissolveSec = 0.72
 
     val now = snapshotClockSec(s)
-    val isNowActive = s.nitro.isEnabled && s.nitro.isActive
-    val rawIntensity = if (isNowActive) dClamp(s.nitro.intensity, 0.75, 1.0) else fx.smoothedIntensity
+    val sensorActive = s.nitro.isEnabled && s.nitro.isActive
+    var isNowActive = sensorActive
     val themeChanged = (fx.lastThemeKey != "" && fx.lastThemeKey != themeKey)
     fx.lastThemeKey = themeKey
 
     val dt = if ((fx.lastStamp > 0.0 && now > fx.lastStamp)) (now - fx.lastStamp) else -1.0
+    if (themeKey == "ridedash") {
+        // 原厂 0x5E 只在余量变化包上报告短脉冲；续持到最后一次脉冲后 3.2s，
+        // 期间每次新脉冲都会重新计时。停车、回收、空罐或关闭氮气会立即解除续持。
+        if (sensorActive) {
+            fx.rideDashHoldSec = 3.2
+        } else if (themeChanged || dt > 2.0) {
+            fx.rideDashHoldSec = 0.0
+        } else if (dt > 0.0) {
+            fx.rideDashHoldSec = dMax(0.0, fx.rideDashHoldSec - dt)
+        }
+        val safeHold = s.nitro.isEnabled && s.nitro.hasTank && s.nitro.levelPercent > 0.0 && s.speedKmh >= 2.0 && (s.vehiclePowerWatts ?: 0.0) >= -35.0
+        if (!safeHold) {
+            fx.rideDashHoldSec = 0.0
+        }
+        if (safeHold && fx.rideDashHoldSec > 0.0) {
+            isNowActive = true
+        }
+    } else {
+        fx.rideDashHoldSec = 0.0
+    }
+    val rawIntensity = if (isNowActive) dClamp(s.nitro.intensity, 0.75, 1.0) else fx.smoothedIntensity
     if (dt <= 0.0 || dt > 2.0) {
         fx.dt = 0.0
         fx.didSnap = true
@@ -240,11 +263,11 @@ fun stepNitroOverlayFX(fx: NitroOverlayFXState, s: TelemetrySnapshot, themeKey: 
                     fx.edgeSteadyMix = 1.0
                     fx.ignitionFlash = 0.35
                 } else {
-                    // Fresh Nitro entry: start at Stage 1 pre-strobe with immediate bright ON beat
+                    // Fresh Nitro entry: RIDE DASH 的整屏页立即接管，不等待通用频闪前摇。
                     fx.entryElapsed = 0.0
                     fx.effectTime = 0.0
                     fx.strobePhase = 0.06
-                    fx.activeMix = 0.0
+                    fx.activeMix = if (themeKey == "ridedash") 1.0 else 0.0
                     fx.strobeMix = 1.0
                     fx.edgeSteadyMix = 0.0
                     fx.shuttleMix = 0.0
@@ -255,7 +278,7 @@ fun stepNitroOverlayFX(fx: NitroOverlayFXState, s: TelemetrySnapshot, themeKey: 
                 fx.entryElapsed += dt
             }
 
-            val aActive = 1.0 - dExp(-dt / 0.12)
+            val aActive = if (themeKey == "ridedash") 1.0 else 1.0 - dExp(-dt / 0.12)
             fx.activeMix += (1.0 - fx.activeMix) * aActive
             if (fx.activeMix > 0.996) {
                 fx.activeMix = 1.0

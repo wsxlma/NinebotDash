@@ -1009,8 +1009,13 @@ fun drawRideDashTheme(canvas: DashCanvas, powerFX: PowerFXState, reactiveFX: Rea
 
     val speedInt = iMax(0, roundInt(s.speedKmh))
     val warn = ctx.fx.loadOutFrac >= 0.96 || ctx.fx.speedFrac >= 0.96
-    val parked = !powerOn
-    val powerMoving = dAbs(s.speedKmh) >= 0.3 && powerOn
+    var gearParked = false
+    if (ctx.effectiveGear.hasData) {
+        val gl = ctx.effectiveGear.label
+        gearParked = gl == "P" || gl == "p" || gl == "PARK" || gl == "Park" || gl == "park"
+    }
+    val parked = !powerOn || gearParked
+    val powerMoving = dAbs(s.speedKmh) >= 0.3 && !parked
     val regenTarget = if (powerMoving) dClamp(ctx.fx.loadRegenFrac * 1.35, 0.0, 1.0) else 0.0
     val outputTarget = if (powerMoving) dClamp(ctx.fx.loadOutFrac * 0.62, 0.0, 0.62) else 0.0
     if (ctx.fx.didSnap) {

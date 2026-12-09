@@ -1437,8 +1437,13 @@ public func drawRideDashTheme(
 
     let speedInt = iMax(0, roundInt(s.speedKmh))
     let warn = ctx.fx.loadOutFrac >= 0.96 || ctx.fx.speedFrac >= 0.96
-    let parked = !powerOn
-    let powerMoving = dAbs(s.speedKmh) >= 0.3 && powerOn
+    var gearParked = false
+    if ctx.effectiveGear.hasData {
+        let gl = ctx.effectiveGear.label
+        gearParked = gl == "P" || gl == "p" || gl == "PARK" || gl == "Park" || gl == "park"
+    }
+    let parked = !powerOn || gearParked
+    let powerMoving = dAbs(s.speedKmh) >= 0.3 && !parked
     let regenTarget = powerMoving ? dClamp(ctx.fx.loadRegenFrac * 1.35, 0.0, 1.0) : 0.0
     let outputTarget = powerMoving ? dClamp(ctx.fx.loadOutFrac * 0.62, 0.0, 0.62) : 0.0
     if ctx.fx.didSnap {
