@@ -6421,7 +6421,7 @@ final class NinebotDashCoreTests: XCTestCase {
         for theme in DashboardTheme.allCases {
             if customNitroThemes.contains(theme) {
                 XCTAssertTrue(theme.capabilities.hasCustomNitroEffect, "\(theme.rawValue) declares custom nitroEntry")
-                XCTAssertEqual(theme.capabilities.nitroOpaqueTakeover, theme == .freedom, theme.rawValue)
+                XCTAssertEqual(theme.capabilities.nitroOpaqueTakeover, theme == .freedom || theme == .ridedash, theme.rawValue)
             } else {
                 XCTAssertFalse(theme.capabilities.hasCustomNitroEffect, "\(theme.rawValue) has no nitroEntry and must use default Nitro")
                 XCTAssertFalse(theme.capabilities.nitroOpaqueTakeover)

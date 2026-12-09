@@ -530,7 +530,7 @@ class DashCanvasMathTest {
         for (theme in DashboardTheme.entries) {
             if (theme in customNitroThemes) {
                 assertTrue("${theme.rawValue} declares custom nitroEntry", theme.capabilities.hasCustomNitroEffect)
-                assertEquals(theme.rawValue, theme == DashboardTheme.FREEDOM, theme.capabilities.nitroOpaqueTakeover)
+                assertEquals(theme.rawValue, theme == DashboardTheme.FREEDOM || theme == DashboardTheme.RIDEDASH, theme.capabilities.nitroOpaqueTakeover)
             } else {
                 assertFalse("${theme.rawValue} without nitroEntry must default to built-in Nitro", theme.capabilities.hasCustomNitroEffect)
                 assertFalse(theme.capabilities.nitroOpaqueTakeover)

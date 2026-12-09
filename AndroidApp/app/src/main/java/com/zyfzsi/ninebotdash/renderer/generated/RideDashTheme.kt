@@ -34,7 +34,7 @@ import com.zyfzsi.ninebotdash.renderer.*
 // tags: scifi, mechanical, racing
 // entry: drawRideDashTheme
 // nitroEntry: drawRideDashNitroEffect
-// nitroOpaqueTakeover: false
+// nitroOpaqueTakeover: true
 // reactive: true
 // navigation: true
 // mapBackdrop: true
@@ -95,10 +95,16 @@ private val rdDotAdvance: Double = 18.5
 private val rdDotSize: Double = 9.0
 private val rdDotY: Double = 86.0
 private val rdFontScale: Double = 1.15
+private val rdNitroFontScale: Double = 1.10
 
 // 全主题文字统一放大 1.15 倍；所有 drawText 调用均经此出口，避免局部遗漏。
 private fun rdText(canvas: DashCanvas, text: String, x: Double, y: Double, size: Double, weight: DashFontWeight, color: DashColor, align: DashTextAlign, monoDigits: Boolean = false, glowColor: DashColor? = null, skew: Double = 0.0, kern: Double = 0.0, strokeColor: DashColor? = null, strokeWidthPercent: Double = 0.0) {
     canvas.drawText( text = text, x = x, y = y, size = size * rdFontScale, weight = weight, color = color, align = align, monoDigits = monoDigits, glowColor = glowColor, skew = skew, kern = kern, strokeColor = strokeColor, strokeWidthPercent = strokeWidthPercent )
+}
+
+// 氮气页按实机反馈单独使用 1.10 倍；主界面与其余场景仍保持 1.15 倍。
+private fun rdNitroText(canvas: DashCanvas, text: String, x: Double, y: Double, size: Double, weight: DashFontWeight, color: DashColor, align: DashTextAlign, kern: Double = 0.0, skew: Double = 0.0) {
+    canvas.drawText( text = text, x = x, y = y, size = size * rdNitroFontScale, weight = weight, color = color, align = align, kern = kern, skew = skew )
 }
 
 private val rdGlyphs: List<RdGlyph> = listOf(RdGlyph( outer = listOf(41.29, 86.33, 26.01, 99.73, 0.00, 99.73, 12.33, 13.14, 27.88, 0.00, 53.08, 0.00), holes = listOf(8.0, 30.56, 11.53, 22.79, 18.23, 13.67, 81.50, 13.67, 88.20, 23.06, 88.20, 30.56, 81.77, 39.68, 17.16, 39.41, 11.53), w = 53.08, inkLeft = -0.00 ), RdGlyph( outer = listOf(11.80, 92.23, 10.99, 93.83, 0.27, 93.83, 9.92, 24.13, 9.38, 18.50, 3.49, 11.26, 16.35, 0.27, 24.40, 0.27), holes = listOf(0.0), w = 24.13, inkLeft = 16.78 ), RdGlyph( outer = listOf(47.45, 46.11, 36.73, 56.03, 20.38, 56.03, 17.43, 58.45, 13.94, 81.50, 13.94, 88.74, 35.39, 88.74, 33.78, 100.27, 0.27, 100.54, 6.70, 53.89, 17.16, 44.50, 33.24, 44.50, 36.73, 41.55, 40.21, 12.06, 18.77, 11.80, 20.11, 0.27, 53.35, 0.00), holes = listOf(0.0), w = 53.08, inkLeft = 0.08 ), RdGlyph( outer = listOf(35.39, 86.33, 20.11, 99.73, 0.00, 99.73, 1.61, 88.20, 17.16, 88.20, 24.66, 81.77, 27.61, 56.03, 14.48, 55.76, 16.09, 44.24, 29.22, 44.24, 30.03, 43.43, 33.78, 18.23, 33.51, 11.53, 12.33, 11.53, 13.67, 1.34, 14.48, 0.00, 47.18, 0.00), holes = listOf(0.0), w = 47.18, inkLeft = 6.25 ), RdGlyph( outer = listOf(42.63, 7.51, 35.66, 54.69, 35.66, 58.45, 39.14, 58.45, 37.80, 69.44, 33.51, 69.97, 30.29, 93.57, 19.03, 93.83, 21.72, 69.97, 0.00, 69.44, 31.10, 5.36, 32.71, 4.29, 42.09, 5.90), holes = listOf(5.0, 19.30, 54.42, 19.57, 58.71, 23.06, 58.71, 24.13, 57.37, 25.20, 42.63), w = 42.63, inkLeft = 2.02 ), RdGlyph( outer = listOf(39.95, 11.53, 17.69, 12.06, 13.94, 38.61, 14.21, 44.24, 31.90, 44.24, 39.95, 53.62, 35.39, 86.33, 20.11, 99.73, 0.00, 99.73, 1.61, 88.20, 17.16, 88.20, 24.66, 81.77, 27.35, 62.73, 27.35, 57.91, 25.47, 55.76, 0.27, 55.50, 8.04, 0.27, 41.29, 0.27), holes = listOf(0.0), w = 41.29, inkLeft = 6.09 ), RdGlyph( outer = listOf(45.84, 11.53, 30.83, 11.53, 22.79, 18.23, 19.84, 38.61, 20.11, 44.24, 47.18, 44.24, 39.41, 99.73, 0.00, 99.73, 12.06, 13.40, 27.61, 0.00, 46.92, 0.00), holes = listOf(5.0, 13.67, 81.50, 13.67, 87.94, 29.22, 88.20, 33.51, 56.03, 17.96, 55.76), w = 47.18, inkLeft = 0.20 ), RdGlyph( outer = listOf(38.61, 24.93, 10.46, 95.17, 0.00, 92.49, 25.74, 28.15, 28.42, 16.89, 28.15, 11.53, 6.97, 11.53, 9.12, 0.00, 42.09, 0.27), holes = listOf(0.0), w = 42.09, inkLeft = 11.36 ), RdGlyph( outer = listOf(41.29, 86.33, 26.01, 99.73, 0.00, 99.73, 12.06, 13.40, 27.61, 0.00, 53.35, 0.27), holes = listOf(7.0, 17.43, 56.03, 13.40, 83.65, 13.67, 88.20, 23.06, 88.20, 30.56, 81.77, 33.51, 61.13, 33.24, 55.76, 8.0, 30.03, 11.80, 22.79, 18.23, 19.84, 38.87, 20.11, 44.24, 35.12, 44.24, 35.92, 43.43, 39.68, 16.89, 39.41, 11.53), w = 53.35, inkLeft = 0.13 ), RdGlyph( outer = listOf(45.84, 11.53, 37.27, 71.58, 36.46, 72.12, 35.12, 86.33, 19.84, 99.73, 0.00, 99.73, 1.34, 88.20, 16.89, 88.20, 24.40, 81.77, 27.35, 60.86, 27.08, 55.76, 0.00, 55.50, 7.77, 0.27, 46.65, 0.00), holes = listOf(6.0, 17.16, 13.67, 13.67, 43.97, 29.22, 44.24, 31.64, 31.64, 33.51, 11.80, 18.23, 11.53), w = 46.65, inkLeft = 6.13 ), )
@@ -287,9 +293,9 @@ private fun rdHexGrid(canvas: DashCanvas, w: Double, h: Double, line: DashColor,
     canvas.strokePath(path = accents, color = accent, lineWidth = 1.4, cap = DashLineCap.BUTT, join = DashLineJoin.MITER, dash = null)
 }
 
-// 能量回收蜂巢波：绿色蜂窝从车速中心逐圈向外扩散，强度跟随回收功率。
+// 径向蜂巢波：默认向外扩散；能量回收传入 inward=true，亮度波从外圈逐圈向内收拢。
 // 路径按亮度分三档合批，避免逐蜂窝绘制造成额外绘制开销。
-private fun rdHexWave(canvas: DashCanvas, w: Double, h: Double, phase: Double, strength: Double, band: Double, color: DashColor) {
+private fun rdHexWave(canvas: DashCanvas, w: Double, h: Double, phase: Double, strength: Double, band: Double, color: DashColor, inward: Boolean = false) {
     if (strength <= 0.006) {
         return
     }
@@ -318,7 +324,8 @@ private fun rdHexWave(canvas: DashCanvas, w: Double, h: Double, phase: Double, s
             val minor = dMin(ax, ay)
             // 八方向径向近似，避免跨平台子集依赖 sqrt。
             val dist = major * 0.9604 + minor * 0.3978
-            val tail = dRem(phase - dist / 230.0 + 20.0, 1.0)
+            val directedPhase = if (inward) phase + dist / 230.0 else phase - dist / 230.0
+            val tail = dRem(directedPhase + 20.0, 1.0)
             var glow = 0.0
             if (tail < band) {
                 glow = (1.0 - tail / band) * strength
@@ -473,8 +480,8 @@ private fun rdDrawGlyph(canvas: DashCanvas, d: Int, pen: Double, top: Double, u:
 }
 
 /// 右对齐数字组：前导用幽灵零补足 `cells` 格，亮数字按 advance 回推。
-private fun rdDrawIntGroup(canvas: DashCanvas, value: Int, cells: Int, rightX: Double, top: Double, u: Double, bright: DashColor, ghost: DashColor, scan: DashColor) {
-    val drawU = u * rdFontScale
+private fun rdDrawIntGroup(canvas: DashCanvas, value: Int, cells: Int, rightX: Double, top: Double, u: Double, bright: DashColor, ghost: DashColor, scan: DashColor, fontScale: Double = rdFontScale) {
+    val drawU = u * fontScale
     val drawTop = top - (drawU - u) * 50.0
     val v = iMax(0, value)
     val digits = iMin(cells, rdDigitCount(v))
@@ -1119,9 +1126,9 @@ fun drawRideDashTheme(canvas: DashCanvas, powerFX: PowerFXState, reactiveFX: Rea
         rdHexGrid(canvas = canvas, w = gw, h = gh, line = withAlpha(hexGearColor, 0.09), accent = withAlpha(pal.hexFill, 0.0), accentFill = withAlpha(pal.hexAccentFill, 0.0))
         // 常态底网格与持续流动波始终跟随当前档位；换挡波只是额外的一次闪烁。
         rdHexWave(canvas = canvas, w = gw, h = gh, phase = rdState.hexPhase * 0.62 + 0.37, strength = 0.42, band = 0.34, color = hexGearColor)
-        // 输出：橙色涟漪向外扩散（克制）；回收：绿色强波；换挡：新档位颜色的快速扩散波。
+        // 输出：橙色涟漪向外扩散（克制）；回收：绿色蜂巢从外圈向内收拢；换挡：新档位颜色快速扩散。
         rdHexWave(canvas = canvas, w = gw, h = gh, phase = rdState.hexPhase, strength = rdState.hexOutputMix, band = 0.22, color = pal.orange)
-        rdHexWave(canvas = canvas, w = gw, h = gh, phase = rdState.hexPhase + 0.18, strength = rdState.hexRegenMix, band = 0.34, color = pal.green)
+        rdHexWave(canvas = canvas, w = gw, h = gh, phase = rdState.hexPhase + 0.18, strength = rdState.hexRegenMix, band = 0.34, color = pal.green, inward = true)
         val hexShiftT = ctx.fx.gearShiftElapsedSec
         if (hexShiftT >= 0.0 && hexShiftT < 0.95 && strLen(ctx.fx.activeGearLabel) > 0) {
             val shiftGear = rdResolveGear(label = ctx.fx.activeGearLabel)
@@ -1694,65 +1701,99 @@ private fun rdBootPage(canvas: DashCanvas, pal: RdPalette, elapsed: Double, gx0:
 
 // MARK: - 氮气加速全屏特效（nitroEntry: drawRideDashNitroEffect）
 //
-// 1:1 复刻原型视频的「超載」整屏页：不透明紫底 + 蜂巢网格 + 上下两条亮黄警示带
-// （黑字滚动 + 45° 黑色斜纹）+ 巨型切角车速。声明 nitroOpaqueTakeover 后，
-// 宿主在特效完全接管时跳过基础主题，避免与内置氮气特效叠色。
+// 原型「超載」整屏页：不透明紫底 + 提亮蜂巢网格 + 上二下三浅斜错位警示条
+// （黑字滚动 + 按档位变化的斜纹）+ 巨型切角车速。特效可见期间宿主跳过基础主题，
+// 避免底层车速与氮气车速形成重影。
 
-private fun rdNitroRow(canvas: DashCanvas, cy: Double, size: Double, wordA: String, wordAW: Double, wordB: String, wordBX: Double, wordBW: Double, period: Double, offset: Double, gx0: Double, gw: Double, plate: DashColor, ink: DashColor) {
-    // 字号放大后，字板、词距、组周期和滚动偏移必须同比放大，否则相邻词会叠字。
-    val plateH = size * rdFontScale * 1.16
-    val drawWordAW = wordAW * rdFontScale
-    val drawWordBX = wordBX * rdFontScale
-    val drawWordBW = wordBW * rdFontScale
-    val drawPeriod = period * rdFontScale
-    val drawOffset = offset * rdFontScale
-    var k = -1
-    while (toDouble(k) * drawPeriod - drawOffset < gw + drawPeriod) {
-        val bx = gx0 + toDouble(k) * drawPeriod - drawOffset
-        canvas.fillRect( rect = DashRect(x = bx - 5.0, y = cy - plateH * 0.5, width = drawWordAW + 10.0, height = plateH), color = plate )
-        rdText(canvas = canvas, text = wordA, x = bx, y = cy, size = size, weight = DashFontWeight.HEAVY, color = ink, align = DashTextAlign.LEFT )
+private fun rdNitroStrip(canvas: DashCanvas, centerY: Double, h: Double, slope: Double, xShift: Double, size: Double, wordA: String, wordAW: Double, wordB: String, wordBX: Double, wordBW: Double, period: Double, offset: Double, gx0: Double, gw: Double, mix: Double, slantK: Double) {
+    val bandBg = withAlpha(rgba(238.0, 180.0, 54.0), mix)
+    val ink = withAlpha(rgba(42.0, 14.0, 0.0), mix)
+    val midX = gx0 + gw * 0.5
+    val x0 = gx0 - 100.0 + xShift
+    val x1 = gx0 + gw + 100.0 + xShift
+    val y0 = centerY + slope * (x0 - midX)
+    val y1 = centerY + slope * (x1 - midX)
+
+    // 每条都是独立的浅斜平行四边形；上下采用相反 slope，组成扁平 X 的视觉方向。
+    val band = DashPath()
+    band.moveTo(x0, y0 - h * 0.5)
+    band.lineTo(x1, y1 - h * 0.5)
+    band.lineTo(x1, y1 + h * 0.5)
+    band.lineTo(x0, y0 + h * 0.5)
+    band.close()
+    canvas.fillPath(path = band, color = bandBg)
+
+    // 档位斜纹跟随本条斜率，避免黑纹越出黄色条。
+    val stripePeriod = 21.2
+    val stripeW = 8.7
+    val slant = h * slantK
+    var sx = x0 - slant
+    while (sx < x1) {
+        val by = centerY + slope * (sx - midX)
+        val p = DashPath()
+        p.moveTo(sx, by + h * 0.5)
+        p.lineTo(sx + stripeW, by + slope * stripeW + h * 0.5)
+        p.lineTo(sx + stripeW + slant, by + slope * (stripeW + slant) - h * 0.5)
+        p.lineTo(sx + slant, by + slope * slant - h * 0.5)
+        p.close()
+        canvas.fillPath(path = p, color = ink)
+        sx += stripePeriod
+    }
+
+    // 字板、词距、组周期和滚动偏移统一使用氮气专用 1.10 倍，避免相邻词叠字。
+    val drawPeriod = period * rdNitroFontScale
+    val drawOffset = offset * rdNitroFontScale
+    val drawWordAW = wordAW * rdNitroFontScale
+    val drawWordBX = wordBX * rdNitroFontScale
+    val drawWordBW = wordBW * rdNitroFontScale
+    var k = -3
+    while (toDouble(k) * drawPeriod - drawOffset < gw + drawPeriod * 2.0) {
+        val bx = gx0 + toDouble(k) * drawPeriod - drawOffset + xShift
+        val plateA = DashPath()
+        val ax0 = bx - 6.0
+        val ax1 = bx + drawWordAW + 6.0
+        val ay0 = centerY + slope * (ax0 - midX)
+        val ay1 = centerY + slope * (ax1 - midX)
+        plateA.moveTo(ax0, ay0 - h * 0.5)
+        plateA.lineTo(ax1, ay1 - h * 0.5)
+        plateA.lineTo(ax1, ay1 + h * 0.5)
+        plateA.lineTo(ax0, ay0 + h * 0.5)
+        plateA.close()
+        canvas.fillPath(path = plateA, color = bandBg)
+        rdNitroText( canvas = canvas, text = wordA, x = bx, y = centerY + slope * (bx - midX), size = size, weight = DashFontWeight.HEAVY, color = ink, align = DashTextAlign.LEFT )
         if (strLen(wordB) > 0) {
-            canvas.fillRect( rect = DashRect(x = bx + drawWordBX - 5.0, y = cy - plateH * 0.5, width = drawWordBW + 10.0, height = plateH), color = plate )
-            rdText(canvas = canvas, text = wordB, x = bx + drawWordBX, y = cy, size = size, weight = DashFontWeight.HEAVY, color = ink, align = DashTextAlign.LEFT )
+            val wordX = bx + drawWordBX
+            val plateB = DashPath()
+            val bx0 = wordX - 6.0
+            val bx1 = wordX + drawWordBW + 6.0
+            val by0 = centerY + slope * (bx0 - midX)
+            val by1 = centerY + slope * (bx1 - midX)
+            plateB.moveTo(bx0, by0 - h * 0.5)
+            plateB.lineTo(bx1, by1 - h * 0.5)
+            plateB.lineTo(bx1, by1 + h * 0.5)
+            plateB.lineTo(bx0, by0 + h * 0.5)
+            plateB.close()
+            canvas.fillPath(path = plateB, color = bandBg)
+            rdNitroText( canvas = canvas, text = wordB, x = wordX, y = centerY + slope * (wordX - midX), size = size, weight = DashFontWeight.HEAVY, color = ink, align = DashTextAlign.LEFT )
         }
         k += 1
     }
 }
 
-private fun rdNitroBand(canvas: DashCanvas, y: Double, h: Double, gx0: Double, gw: Double, now: Double, top: Boolean, mix: Double, slantK: Double) {
-    val bandBg = withAlpha(rgba(238.0, 180.0, 54.0), mix)
-    val ink = withAlpha(rgba(42.0, 14.0, 0.0), mix)
-    canvas.fillRect(rect = DashRect(x = gx0, y = y, width = gw, height = h), color = bandBg)
+private fun rdNitroBands(canvas: DashCanvas, gx0: Double, gw: Double, now: Double, mix: Double, slantK: Double) {
+    // 上二：独立的「超載」浅斜条，不同滚动方向并横向错开。
+    val offA = dRem(dAbs(now) * 46.0, 126.0)
+    val offB = dRem(dAbs(now) * 38.0, 126.0)
+    rdNitroStrip( canvas = canvas, centerY = 32.0, h = 36.0, slope = 0.020, xShift = -18.0, size = 37.0, wordA = "超載", wordAW = 74.7, wordB = "", wordBX = 0.0, wordBW = 0.0, period = 126.0, offset = offA, gx0 = gx0, gw = gw, mix = mix, slantK = slantK )
+    rdNitroStrip( canvas = canvas, centerY = 80.0, h = 36.0, slope = 0.020, xShift = 18.0, size = 37.0, wordA = "超載", wordAW = 74.7, wordB = "", wordBX = 0.0, wordBW = 0.0, period = 126.0, offset = 126.0 - offB, gx0 = gx0, gw = gw, mix = mix, slantK = slantK )
 
-    // 黑色斜纹（周期 21.2、条宽 8.7），斜度由档位决定：slantK = 1.0 为 45°，越大越歪。
-    val period = 21.2
-    val stripeW = 8.7
-    val slant = h * slantK
-    var sx = gx0 - slant
-    while (sx < gx0 + gw) {
-        val p = DashPath()
-        p.moveTo(sx, y + h)
-        p.lineTo(sx + stripeW, y + h)
-        p.lineTo(sx + stripeW + slant, y)
-        p.lineTo(sx + slant, y)
-        p.close()
-        canvas.fillPath(path = p, color = ink)
-        sx += period
-    }
-
-    if (top) {
-        // 顶部带：两行「超載」，字高 37、组周期 126
-        val offA = dRem(dAbs(now) * 46.0, 126.0)
-        val offB = dRem(dAbs(now) * 38.0, 126.0)
-        rdNitroRow( canvas = canvas, cy = y + 20.4, size = 37.0, wordA = "超載", wordAW = 74.7, wordB = "", wordBX = 0.0, wordBW = 0.0, period = 126.0, offset = offA, gx0 = gx0, gw = gw, plate = bandBg, ink = ink )
-        rdNitroRow( canvas = canvas, cy = y + 70.4, size = 37.0, wordA = "超載", wordAW = 74.7, wordB = "", wordBX = 0.0, wordBW = 0.0, period = 126.0, offset = 126.0 - offB, gx0 = gx0, gw = gw, plate = bandBg, ink = ink )
-    } else {
-        // 底部带：两行「暴走  氮氣驅動」，字高 30、组周期 290
-        val offC = dRem(dAbs(now) * 52.0, 290.0)
-        val offD = dRem(dAbs(now) * 41.0, 290.0)
-        rdNitroRow( canvas = canvas, cy = y + 20.4, size = 30.0, wordA = "暴走", wordAW = 58.0, wordB = "氮氣驅動", wordBX = 149.3, wordBW = 124.0, period = 290.0, offset = offC, gx0 = gx0, gw = gw, plate = bandBg, ink = ink )
-        rdNitroRow( canvas = canvas, cy = y + 64.1, size = 30.0, wordA = "暴走", wordAW = 58.0, wordB = "氮氣驅動", wordBX = 149.3, wordBW = 124.0, period = 290.0, offset = 290.0 - offD, gx0 = gx0, gw = gw, plate = bandBg, ink = ink )
-    }
+    // 下三：与顶部反向浅斜，间距大于条高；上下两组构成上下钝角、左右锐角的扁平 X。
+    val offC = dRem(dAbs(now) * 52.0, 290.0)
+    val offD = dRem(dAbs(now) * 41.0, 290.0)
+    val offE = dRem(dAbs(now) * 34.0, 290.0)
+    rdNitroStrip( canvas = canvas, centerY = 374.0, h = 30.0, slope = -0.020, xShift = -24.0, size = 30.0, wordA = "暴走", wordAW = 58.0, wordB = "氮氣驅動", wordBX = 149.3, wordBW = 124.0, period = 290.0, offset = offC, gx0 = gx0, gw = gw, mix = mix, slantK = slantK )
+    rdNitroStrip( canvas = canvas, centerY = 416.0, h = 30.0, slope = -0.020, xShift = 20.0, size = 30.0, wordA = "暴走", wordAW = 58.0, wordB = "氮氣驅動", wordBX = 149.3, wordBW = 124.0, period = 290.0, offset = 290.0 - offD, gx0 = gx0, gw = gw, mix = mix, slantK = slantK )
+    rdNitroStrip( canvas = canvas, centerY = 458.0, h = 30.0, slope = -0.020, xShift = -8.0, size = 30.0, wordA = "暴走", wordAW = 58.0, wordB = "氮氣驅動", wordBX = 149.3, wordBW = 124.0, period = 290.0, offset = offE, gx0 = gx0, gw = gw, mix = mix, slantK = slantK )
 }
 
 /// 氮气警戒线斜度：每个档位进入氮气时歪的程度不同（1.0 = 45°，全部大于 1 表示比原型更歪）。
@@ -1808,17 +1849,17 @@ fun drawRideDashNitroEffect(canvas: DashCanvas, ctx: NitroEffectContext) {
     val speedInt = iMax(0, roundInt(ctx.s.speedKmh))
 
     canvas.save()
-    canvas.fillRect( rect = DashRect(x = 0.0, y = 0.0, width = sp.width, height = sp.height), color = withAlpha(bg, mix) )
+    canvas.fillRect( rect = DashRect(x = 0.0, y = 0.0, width = sp.width, height = sp.height), color = withAlpha(bg, dClamp(mix * 2.2, 0.0, 1.0)) )
     canvas.translate(dx = offX, dy = offY)
     canvas.scale(sx = uni, sy = uni)
 
     canvas.save()
     canvas.translate(dx = gx0, dy = gy0)
-    rdHexGrid( canvas = canvas, w = gw, h = gh, line = rgba(190.0, 140.0, 255.0, 0.23 * mix), accent = rgba(190.0, 140.0, 255.0, 0.0), accentFill = withAlpha(pal.orange, 0.0) )
-    // 氮气期间明显的蜂巢扩散：亮黄快波 + 紫色慢波，全部底格参与，无固定高亮块。
+    rdHexGrid( canvas = canvas, w = gw, h = gh, line = rgba(190.0, 140.0, 255.0, 0.34 * mix), accent = rgba(190.0, 140.0, 255.0, 0.0), accentFill = withAlpha(pal.orange, 0.0) )
+    // 中段不加额外信息，只提高底网格与双层扩散波的可见度。
     val waveT = ctx.fx.effectTime
-    rdHexWave( canvas = canvas, w = gw, h = gh, phase = waveT * 1.75 + 0.12, strength = 0.95 * mix, band = 0.36, color = rgba(255.0, 198.0, 74.0) )
-    rdHexWave( canvas = canvas, w = gw, h = gh, phase = waveT * 1.12 + 0.55, strength = 0.55 * mix, band = 0.30, color = rgba(198.0, 150.0, 255.0) )
+    rdHexWave( canvas = canvas, w = gw, h = gh, phase = waveT * 1.75 + 0.12, strength = 1.0 * mix, band = 0.42, color = rgba(255.0, 198.0, 74.0) )
+    rdHexWave( canvas = canvas, w = gw, h = gh, phase = waveT * 1.12 + 0.55, strength = 0.70 * mix, band = 0.38, color = rgba(198.0, 150.0, 255.0) )
     canvas.restore()
 
     var gearLabel = ""
@@ -1826,8 +1867,7 @@ fun drawRideDashNitroEffect(canvas: DashCanvas, ctx: NitroEffectContext) {
         gearLabel = ctx.s.vehicleGear.label
     }
     val slantK = rdNitroSlantK(label = gearLabel)
-    rdNitroBand(canvas = canvas, y = 20.0, h = 87.0, gx0 = gx0, gw = gw, now = now, top = true, mix = mix, slantK = slantK)
-    rdNitroBand(canvas = canvas, y = 394.2, h = 77.5, gx0 = gx0, gw = gw, now = now, top = false, mix = mix, slantK = slantK)
+    rdNitroBands(canvas = canvas, gx0 = gx0, gw = gw, now = now, mix = mix, slantK = slantK)
 
     // 巨型切角车速（幽灵零补位）：从主界面车速位置与字号连续放大到氮气尺寸，退场时连续缩回。
     val zoomRaw = dClamp(ctx.fx.effectTime / 0.62, 0.0, 1.0)
@@ -1836,9 +1876,9 @@ fun drawRideDashNitroEffect(canvas: DashCanvas, ctx: NitroEffectContext) {
     val zoomK = dMin(zoomEased, mix)
     val drift = dClamp((ctx.fx.effectTime - 0.62) / 2.6, 0.0, 1.0) * 0.025
     val speedU = dLerp(1.5621, 2.331, zoomK) * (1.0 + drift * zoomK)
-    rdDrawIntGroup( canvas = canvas, value = speedInt, cells = 3, rightX = dLerp(536.0, 592.4, zoomK), top = dLerp(110.0, 111.7, zoomK), u = speedU, bright = pal.white, ghost = mixColor(bg, pal.white, 0.10), scan = withAlpha(bg, 0.30) )
-    // 放大后的单位移到巨型车速右侧独立成两行，避免夹在数字与底部警戒带之间。
-    rdText(canvas = canvas, text = "KM/H", x = 620.0, y = 320.0, size = 32.0, weight = DashFontWeight.HEAVY, color = pal.white, align = DashTextAlign.LEFT, skew = -0.14, kern = 1.2 )
-    rdText(canvas = canvas, text = "時速", x = 620.0, y = 356.0, size = 18.0, weight = DashFontWeight.BOLD, color = pal.orange, align = DashTextAlign.LEFT )
+    rdDrawIntGroup( canvas = canvas, value = speedInt, cells = 3, rightX = dLerp(536.0, 592.4, zoomK), top = dLerp(110.0, 111.7, zoomK), u = speedU, bright = pal.white, ghost = mixColor(bg, pal.white, 0.10), scan = withAlpha(bg, 0.30), fontScale = dLerp(rdFontScale, rdNitroFontScale, zoomK) )
+    // 氮气单位使用独立 1.10 倍，并放在车速右侧，避开下方三条警戒带。
+    rdNitroText(canvas = canvas, text = "KM/H", x = 620.0, y = 298.0, size = 32.0, weight = DashFontWeight.HEAVY, color = pal.white, align = DashTextAlign.LEFT, skew = -0.14, kern = 1.2 )
+    rdNitroText(canvas = canvas, text = "時速", x = 620.0, y = 332.0, size = 18.0, weight = DashFontWeight.BOLD, color = pal.orange, align = DashTextAlign.LEFT )
     canvas.restore()
 }
