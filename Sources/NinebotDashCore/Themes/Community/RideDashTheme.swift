@@ -122,19 +122,19 @@ private let rdGlyphs: [RdGlyph] = [
     ),
     RdGlyph(
         outer: [11.80, 92.23, 10.99, 93.83, 0.27, 93.83, 9.92, 24.13, 9.38, 18.50, 3.49, 11.26, 16.35, 0.27, 24.40, 0.27],
-        holes: [],
+        holes: [0.0],
         w: 24.13,
         inkLeft: 16.78
     ),
     RdGlyph(
         outer: [47.45, 46.11, 36.73, 56.03, 20.38, 56.03, 17.43, 58.45, 13.94, 81.50, 13.94, 88.74, 35.39, 88.74, 33.78, 100.27, 0.27, 100.54, 6.70, 53.89, 17.16, 44.50, 33.24, 44.50, 36.73, 41.55, 40.21, 12.06, 18.77, 11.80, 20.11, 0.27, 53.35, 0.00],
-        holes: [],
+        holes: [0.0],
         w: 53.08,
         inkLeft: 0.08
     ),
     RdGlyph(
         outer: [35.39, 86.33, 20.11, 99.73, 0.00, 99.73, 1.61, 88.20, 17.16, 88.20, 24.66, 81.77, 27.61, 56.03, 14.48, 55.76, 16.09, 44.24, 29.22, 44.24, 30.03, 43.43, 33.78, 18.23, 33.51, 11.53, 12.33, 11.53, 13.67, 1.34, 14.48, 0.00, 47.18, 0.00],
-        holes: [],
+        holes: [0.0],
         w: 47.18,
         inkLeft: 6.25
     ),
@@ -146,7 +146,7 @@ private let rdGlyphs: [RdGlyph] = [
     ),
     RdGlyph(
         outer: [39.95, 11.53, 17.69, 12.06, 13.94, 38.61, 14.21, 44.24, 31.90, 44.24, 39.95, 53.62, 35.39, 86.33, 20.11, 99.73, 0.00, 99.73, 1.61, 88.20, 17.16, 88.20, 24.66, 81.77, 27.35, 62.73, 27.35, 57.91, 25.47, 55.76, 0.27, 55.50, 8.04, 0.27, 41.29, 0.27],
-        holes: [],
+        holes: [0.0],
         w: 41.29,
         inkLeft: 6.09
     ),
@@ -158,7 +158,7 @@ private let rdGlyphs: [RdGlyph] = [
     ),
     RdGlyph(
         outer: [38.61, 24.93, 10.46, 95.17, 0.00, 92.49, 25.74, 28.15, 28.42, 16.89, 28.15, 11.53, 6.97, 11.53, 9.12, 0.00, 42.09, 0.27],
-        holes: [],
+        holes: [0.0],
         w: 42.09,
         inkLeft: 11.36
     ),
@@ -441,19 +441,21 @@ private func rdGlyphPath(g: RdGlyph, ox: Double, oy: Double, u: Double) -> DashP
     while idx < g.holes.count {
         let cnt = toInt(g.holes[idx])
         idx += 1
-        var k = 0
-        while k < cnt {
-            let x = ox + g.holes[idx] * u
-            let y = oy + g.holes[idx + 1] * u
-            if k == 0 {
-                p.moveTo(x, y)
-            } else {
-                p.lineTo(x, y)
+        if cnt > 0 {
+            var k = 0
+            while k < cnt {
+                let x = ox + g.holes[idx] * u
+                let y = oy + g.holes[idx + 1] * u
+                if k == 0 {
+                    p.moveTo(x, y)
+                } else {
+                    p.lineTo(x, y)
+                }
+                idx += 2
+                k += 1
             }
-            idx += 2
-            k += 1
+            p.close()
         }
-        p.close()
     }
     return p
 }
@@ -1347,8 +1349,8 @@ public func drawRideDashTheme(
             signalLevel = iClamp(4 - roundInt(s.gpsAccuracyMeters / 12.0), 1, 4)
         }
         var tempText = "--°C"
-        if s.weather.hasData {
-            tempText = fmt0(s.weather.temperatureC) + "°C"
+        if let t = s.weather.temperatureC {
+            tempText = fmt0(t) + "°C"
         }
         rdStatusRow(
             canvas: canvas, lay: lay, pal: pal,
@@ -1405,12 +1407,28 @@ public func drawRideDashTheme(
         rdRangeBar(canvas: canvas, lay: lay, pal: pal, outFrac: ctx.fx.loadOutFrac, regenFrac: ctx.fx.loadRegenFrac)
 
         // 底栏
+        var frontBar = 0.0
+        var frontTemp = 0.0
+        var rearBar = 0.0
+        var rearTemp = 0.0
+        if let v = ctx.effectiveTires.frontPressureBar {
+            frontBar = v
+        }
+        if let v = ctx.effectiveTires.frontTemperatureC {
+            frontTemp = v
+        }
+        if let v = ctx.effectiveTires.rearPressureBar {
+            rearBar = v
+        }
+        if let v = ctx.effectiveTires.rearTemperatureC {
+            rearTemp = v
+        }
         rdBottomRow(
             canvas: canvas, pal: pal,
-            frontBar: ctx.effectiveTires.frontPressureBar,
-            frontTemp: ctx.effectiveTires.frontTemperatureC,
-            rearBar: ctx.effectiveTires.rearPressureBar,
-            rearTemp: ctx.effectiveTires.rearTemperatureC,
+            frontBar: frontBar,
+            frontTemp: frontTemp,
+            rearBar: rearBar,
+            rearTemp: rearTemp,
             hasTires: ctx.effectiveTires.hasSamples,
             history: s.speedHistory,
             tripKm: s.tripDistanceKm
