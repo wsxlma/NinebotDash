@@ -782,7 +782,7 @@ private fun rdAlertScene(canvas: DashCanvas, lay: RdLayout, pal: RdPalette, spee
     val bg = if (overload) rgba(33.0, 6.0, 49.0) else rgba(47.0, 1.0, 12.0)
     val line = if (overload) rgba(190.0, 140.0, 255.0, 0.16) else rgba(255.0, 84.0, 84.0, 0.14)
     val fill = if (overload) rgba(190.0, 140.0, 255.0, 0.13) else rgba(255.0, 84.0, 84.0, 0.11)
-    canvas.fillRect(rect = DashRect(x = gx0, y = gy0, width = gw, height = gh), color = bg)
+    canvas.fillRect(rect = DashRect(x = gx0, y = gy0, width = gw, height = gh), color = withAlpha(bg, 0.66))
     canvas.save()
     canvas.translate(dx = gx0, dy = gy0)
     rdHexGrid(canvas = canvas, w = gw, h = gh, line = line, accent = fill, accentFill = withAlpha(pal.orange, 0.06))
@@ -806,19 +806,16 @@ private fun rdAlertScene(canvas: DashCanvas, lay: RdLayout, pal: RdPalette, spee
     canvas.drawText( text = rowA + rowA + rowA, x = -offA, y = topY + 9.0 + rowSize * 0.62, size = rowSize, weight = DashFontWeight.HEAVY, color = bandText, align = DashTextAlign.LEFT )
     canvas.drawText( text = rowB + rowB + rowB, x = -periodB + offB, y = topY + topH - 9.0 - rowSize * 0.62, size = rowSize, weight = DashFontWeight.HEAVY, color = bandText, align = DashTextAlign.LEFT )
 
-    // 底部警示带
-    val botY = 394.2
-    val botH = 77.5
+    // 底部警示带（压缩到底栏上方，避免遮住胎压与同步率读数）
+    val botY = 380.0
+    val botH = 24.0
     canvas.fillRect(rect = DashRect(x = gx0, y = botY, width = gw, height = botH), color = rgba(0.0, 0.0, 0.0, 0.34))
     rdHazardBand(canvas = canvas, x = gx0, y = botY, w = gw, h = 9.0, color = withAlpha(pal.orange, 0.55), period = 22.4, stripe = 10.7)
     rdHazardBand(canvas = canvas, x = gx0, y = botY + botH - 9.0, w = gw, h = 9.0, color = withAlpha(pal.orange, 0.55), period = 22.4, stripe = 10.7)
-    val bSize = 26.0
+    val bSize = 15.0
     val periodC = toDouble(strLen(rowA)) * bSize * 0.92
-    val periodD = toDouble(strLen(rowB)) * bSize * 0.92
     val offC = dRem(dAbs(now) * 52.0, dMax(60.0, periodC))
-    val offD = dRem(dAbs(now) * 41.0, dMax(60.0, periodD))
     canvas.drawText( text = rowA + rowA + rowA, x = -offC, y = botY + 9.0 + bSize * 0.66, size = bSize, weight = DashFontWeight.HEAVY, color = bandText, align = DashTextAlign.LEFT )
-    canvas.drawText( text = rowB + rowB + rowB, x = -periodD + offD, y = botY + botH - 9.0 - bSize * 0.66, size = bSize, weight = DashFontWeight.HEAVY, color = bandText, align = DashTextAlign.LEFT )
 
     // 巨型车速
     rdDrawIntGroup( canvas = canvas, value = speed, cells = 3, rightX = 592.4, top = 111.7, u = 2.331, bright = pal.white, ghost = mixColor(bg, pal.white, 0.10), scan = withAlpha(bg, 0.30) )
@@ -915,9 +912,7 @@ fun drawRideDashTheme(canvas: DashCanvas, powerFX: PowerFXState, reactiveFX: Rea
     canvas.translate(dx = offX, dy = offY)
     canvas.scale(sx = uni, sy = uni)
 
-    if (overload || warn) {
-        rdAlertScene(canvas = canvas, lay = lay, pal = pal, speed = speedInt, overload = overload, now = now, gx0 = gx0, gy0 = gy0, gw = gw, gh = gh)
-    } else {
+    if (true) {
         canvas.save()
         canvas.translate(dx = gx0, dy = gy0)
         rdHexGrid(canvas = canvas, w = gw, h = gh, line = pal.hexLine, accent = pal.hexFill, accentFill = pal.hexAccentFill)
@@ -1026,6 +1021,11 @@ fun drawRideDashTheme(canvas: DashCanvas, powerFX: PowerFXState, reactiveFX: Rea
         if (parked) {
             rdParkOverlay(canvas = canvas, pal = pal, gx0 = gx0, gy0 = gy0, gw = gw, gh = gh)
         }
+    }
+
+    // 警告 / 超载：在主界面之上叠加，电压、胎压、里程等实时读数保持可读
+    if (overload || warn) {
+        rdAlertScene(canvas = canvas, lay = lay, pal = pal, speed = speedInt, overload = overload, now = now, gx0 = gx0, gy0 = gy0, gw = gw, gh = gh)
     }
 
     // 导航视口（未导航时自动收缩为 0 像素），同样受遮挡裁剪约束
