@@ -483,6 +483,14 @@ class DashCanvasMathTest {
     }
 
     @Test
+    fun rideDashPowerSourceDistinguishesEmptyPacketFromNoSource() {
+        assertTrue(rdHasPowerSource(TelemetrySnapshot(bleConnected = true, vehiclePowerWatts = null)))
+        assertTrue(rdHasPowerSource(TelemetrySnapshot(telemetrySource = TelemetrySource.EXTERNAL_CONTROLLER)))
+        assertTrue(rdHasPowerSource(TelemetrySnapshot(peakPowerWatts = 1100.0)))
+        assertFalse(rdHasPowerSource(TelemetrySnapshot(telemetrySource = TelemetrySource.GPS_IMU)))
+    }
+
+    @Test
     fun parkedFrameGateIncludesPowerStateAndWeatherTemperature() {
         val gate = DashboardFrameGate()
         val base = TelemetrySnapshot(

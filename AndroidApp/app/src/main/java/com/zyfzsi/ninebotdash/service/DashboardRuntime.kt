@@ -101,6 +101,7 @@ import com.zyfzsi.ninebotdash.core.telemetry.TelemetrySource
 import com.zyfzsi.ninebotdash.core.telemetry.ThemeFavorites
 import com.zyfzsi.ninebotdash.core.telemetry.WeatherReading
 import com.zyfzsi.ninebotdash.core.weather.AmapWeatherService
+import com.zyfzsi.ninebotdash.core.weather.OpenMeteoWeather
 import com.zyfzsi.ninebotdash.core.update.AppReleaseInfo
 import com.zyfzsi.ninebotdash.core.update.AppUpdateChecker
 import com.zyfzsi.ninebotdash.http.AndroidHttpPreviewServer
@@ -134,6 +135,7 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -556,6 +558,12 @@ class DashboardRuntime private constructor(private val appContext: Context) {
     )
     /** Demo-mode rain alert anchor so the shared banner can be previewed without a Key. */
     private var demoWeatherSinceSec: Double = 0.0
+    @Volatile private var openMeteoTemperatureC: Double? = null
+    @Volatile private var openMeteoConditionText: String = ""
+    @Volatile private var openMeteoPoint: NavigationGeoPoint? = null
+    @Volatile private var openMeteoLastAttemptUptime: Double = -1e9
+    @Volatile private var openMeteoLastSuccessUptime: Double = -1e9
+    @Volatile private var openMeteoInFlight: Boolean = false
     private val darkMapTiles = AndroidDarkMapTileManager(appContext)
     @Volatile
     private var storedAmapKey: String = ""
@@ -2794,6 +2802,56 @@ class DashboardRuntime private constructor(private val appContext: Context) {
         }
     }
 
+    private fun maybeRefreshOpenMeteo(point: NavigationGeoPoint, now: Double) {
+        if (openMeteoInFlight) return
+        val anchor = openMeteoPoint
+        val moved = anchor == null || GeoCoordMath.haversineMeters(anchor, point) > 3000.0
+        if (openMeteoLastAttemptUptime > 0.0) {
+            val sinceAttempt = now - openMeteoLastAttemptUptime
+            if (sinceAttempt < 120.0) return
+            val succeededLastAttempt = openMeteoLastSuccessUptime >= openMeteoLastAttemptUptime
+            if (!moved && sinceAttempt < (if (succeededLastAttempt) 900.0 else 120.0)) return
+        }
+        openMeteoInFlight = true
+        openMeteoLastAttemptUptime = now
+        weatherExecutor.execute { refreshOpenMeteoBlocking(point) }
+    }
+
+    /** Real GPS temperature fallback; no demo constant and no Amap Key required. */
+    private fun refreshOpenMeteoBlocking(point: NavigationGeoPoint) {
+        val url = URL(
+            String.format(
+                Locale.US,
+                "https://api.open-meteo.com/v1/forecast?latitude=%.6f&longitude=%.6f&current=temperature_2m,weather_code&timezone=auto",
+                point.latitude,
+                point.longitude
+            )
+        )
+        val conn = AndroidDarkMapTileManager.openInternetConnection(appContext, url)
+        try {
+            conn.requestMethod = "GET"
+            conn.connectTimeout = 10_000
+            conn.readTimeout = 10_000
+            conn.setRequestProperty("Accept", "application/json")
+            conn.setRequestProperty("User-Agent", "NinebotDash/1.6.8")
+            if (conn.responseCode in 200..299) {
+                val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val live = OpenMeteoWeather.parseLive(body)
+                if (live != null) {
+                    openMeteoTemperatureC = live.temperatureC
+                    openMeteoConditionText = live.conditionText
+                    openMeteoPoint = point
+                    openMeteoLastSuccessUptime = uptimeSec()
+                }
+            }
+        } catch (_: Throwable) {
+            // Weather is optional; retain the last real reading and retry later.
+        } finally {
+            openMeteoInFlight = false
+            conn.disconnect()
+        }
+    }
+
     private fun tickRender() {
         val state = _uiState.value
         val hasHttpStream = previewServer.hasActiveStreamClients
@@ -3128,22 +3186,30 @@ class DashboardRuntime private constructor(private val appContext: Context) {
                 voiceCoach.consume(navOut.hudState)
             }
 
-            // 高德天气独立刷新：降雨提醒开关只控制提醒，不再切断气温数据。
+            // 高德天气优先；未配置 Key 或高德暂未返回温度时，使用 GPS + Open-Meteo 的真实气温。
             val weatherGcj = wgsPt?.let { GeoCoordMath.wgs84ToGcj02(it) }
-            if (curKey.isNotEmpty()) {
-                if (weatherGcj != null && weatherService.needsRefresh(curKey, weatherGcj, now)) {
-                    weatherService.markAttempt(curKey, now)
-                    weatherExecutor.execute { weatherService.refreshBlocking(curKey, weatherGcj) }
-                }
-                val reading = weatherService.current
-                snap = snap.copy(
-                    weather = if (_uiState.value.weatherAlertEnabled) {
-                        reading
-                    } else {
-                        reading.copy(rainAlert = WeatherReading.ALERT_NONE, alertText = "", alertSinceSec = 0.0)
-                    }
-                )
+            if (curKey.isNotEmpty() && weatherGcj != null && weatherService.needsRefresh(curKey, weatherGcj, now)) {
+                weatherService.markAttempt(curKey, now)
+                weatherExecutor.execute { weatherService.refreshBlocking(curKey, weatherGcj) }
             }
+            var liveWeather = if (curKey.isNotEmpty()) weatherService.current else WeatherReading()
+            if (liveWeather.temperatureC == null && wgsPt != null) {
+                maybeRefreshOpenMeteo(wgsPt, now)
+                val fallbackTemp = openMeteoTemperatureC
+                if (fallbackTemp != null) {
+                    liveWeather = liveWeather.copy(
+                        conditionText = if (liveWeather.conditionText.isEmpty()) openMeteoConditionText else liveWeather.conditionText,
+                        temperatureC = fallbackTemp
+                    )
+                }
+            }
+            snap = snap.copy(
+                weather = if (_uiState.value.weatherAlertEnabled) {
+                    liveWeather
+                } else {
+                    liveWeather.copy(rainAlert = WeatherReading.ALERT_NONE, alertText = "", alertSinceSec = 0.0)
+                }
+            )
             demoWeatherSinceSec = 0.0
         } else {
             // 模拟骑行始终提供示例气温；降雨提醒仍由独立开关控制。

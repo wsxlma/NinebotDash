@@ -90,7 +90,7 @@ public enum TelemetrySourceArbiter {
             snap.vehiclePowerWatts = nbWatts
             snap.peakPowerWatts = ninebotTelemetry.peakPowerWatts
             snap.peakRegenWatts = ninebotTelemetry.peakRegenWatts
-        } else if let bmsWatts = bmsPowerFallbackWatts {
+        } else if !activeControllerConnected, !ninebotConnected, let bmsWatts = bmsPowerFallbackWatts {
             snap.vehiclePowerWatts = bmsWatts
             snap.peakPowerWatts = max(snap.peakPowerWatts, max(bmsPeakPowerWatts, max(0.0, bmsWatts)))
             snap.peakRegenWatts = min(snap.peakRegenWatts, min(bmsPeakRegenWatts, min(0.0, bmsWatts)))

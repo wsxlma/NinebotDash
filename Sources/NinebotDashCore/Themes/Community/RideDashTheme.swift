@@ -959,6 +959,10 @@ private func rdGearBlock(
 
 // MARK: - 输出块
 
+func rdHasPowerSource(s: TelemetrySnapshot) -> Bool {
+    return s.bleConnected || s.telemetrySource == TelemetrySource.vehicleBLE || s.telemetrySource == TelemetrySource.externalController || s.peakPowerWatts > 0.0 || s.peakRegenWatts < 0.0
+}
+
 private func rdOutputBlock(canvas: DashCanvas, lay: RdLayout, pal: RdPalette, kw: Double, hasPower: Bool, peakKw: Double) {
     canvas.drawText(
         text: "輸出", x: lay.outLabelX, y: 240.4,
@@ -1511,7 +1515,9 @@ public func drawRideDashTheme(
     } else {
         canvas.save()
         canvas.translate(dx: gx0, dy: gy0)
-        rdHexGrid(canvas: canvas, w: gw, h: gh, line: pal.hexLine, accent: pal.hexFill, accentFill: pal.hexAccentFill)
+        rdHexGrid(canvas: canvas, w: gw, h: gh, line: pal.hexLine, accent: withAlpha(pal.hexFill, 0.0), accentFill: withAlpha(pal.hexAccentFill, 0.0))
+        // 不再保留永久高亮的固定蜂巢块：全部底格都参与连续的径向相位波。
+        rdHexWave(canvas: canvas, w: gw, h: gh, phase: rdState.hexPhase * 0.62 + 0.37, strength: 0.18, color: pal.purple)
         // 输出：橙色弱波；回收：绿色强波；换挡：新档位颜色的快速扩散波。
         rdHexWave(canvas: canvas, w: gw, h: gh, phase: rdState.hexPhase, strength: rdState.hexOutputMix, color: pal.orange)
         rdHexWave(canvas: canvas, w: gw, h: gh, phase: rdState.hexPhase + 0.18, strength: rdState.hexRegenMix, color: pal.green)
@@ -1584,7 +1590,8 @@ public func drawRideDashTheme(
 
         // 输出块
         var kw = 0.0
-        var hasPower = false
+        // 已接入车辆 / 控制器时，功率包暂时超时应显示 0.0，而不是误认为从未有过功率源。
+        var hasPower = rdHasPowerSource(s: s)
         if let w = s.vehiclePowerWatts {
             // 部分控制器停车后仍回报最后一次功率；静止时电机输出与回收都按 0 显示。
             kw = powerMoving ? w / 1000.0 : 0.0

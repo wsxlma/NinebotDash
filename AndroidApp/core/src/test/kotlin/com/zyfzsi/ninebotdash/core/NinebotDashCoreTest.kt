@@ -11,6 +11,7 @@ import com.zyfzsi.ninebotdash.core.navigation.*
 import com.zyfzsi.ninebotdash.core.stream.*
 import com.zyfzsi.ninebotdash.core.telemetry.*
 import com.zyfzsi.ninebotdash.core.update.*
+import com.zyfzsi.ninebotdash.core.weather.*
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
@@ -210,6 +211,19 @@ class NinebotDashCoreTest {
         assertEquals(0, capCleared?.level)
         assertEquals(900_000, capCleared?.targetBitrate)
         assertNull(gov.dashboardBitrateCap)
+    }
+
+    @Test
+    fun testOpenMeteoCurrentWeatherParser() {
+        val live = OpenMeteoWeather.parseLive(
+            """{"latitude":36.1,"longitude":114.3,"current":{"time":"2026-12-09T12:00","temperature_2m":12.6,"weather_code":2}}"""
+        )
+        assertNotNull(live)
+        assertEquals(12.6, live!!.temperatureC, 1e-6)
+        assertEquals("局部多云", live.conditionText)
+        assertEquals("雷暴冰雹", OpenMeteoWeather.conditionText(99))
+        assertNull(OpenMeteoWeather.parseLive("""{"current":{"temperature_2m":"--","weather_code":0}}"""))
+        assertNull(OpenMeteoWeather.parseLive("""{"current":{}}"""))
     }
 
     @Test

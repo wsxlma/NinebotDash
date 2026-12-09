@@ -692,6 +692,10 @@ private fun rdGearBlock(canvas: DashCanvas, lay: RdLayout, pal: RdPalette, label
 
 // MARK: - 输出块
 
+fun rdHasPowerSource(s: TelemetrySnapshot): Boolean {
+    return s.bleConnected || s.telemetrySource == TelemetrySource.VEHICLE_BLE || s.telemetrySource == TelemetrySource.EXTERNAL_CONTROLLER || s.peakPowerWatts > 0.0 || s.peakRegenWatts < 0.0
+}
+
 private fun rdOutputBlock(canvas: DashCanvas, lay: RdLayout, pal: RdPalette, kw: Double, hasPower: Boolean, peakKw: Double) {
     canvas.drawText( text = "輸出", x = lay.outLabelX, y = 240.4, size = 14.0, weight = DashFontWeight.BOLD, color = pal.orange, align = DashTextAlign.LEFT )
     canvas.drawText( text = "OUTPUT", x = lay.outLabelX + 26.0, y = 241.0, size = 10.0, weight = DashFontWeight.BOLD, color = pal.orangeDim, align = DashTextAlign.LEFT, kern = 0.6 )
@@ -1080,7 +1084,9 @@ fun drawRideDashTheme(canvas: DashCanvas, powerFX: PowerFXState, reactiveFX: Rea
     } else {
         canvas.save()
         canvas.translate(dx = gx0, dy = gy0)
-        rdHexGrid(canvas = canvas, w = gw, h = gh, line = pal.hexLine, accent = pal.hexFill, accentFill = pal.hexAccentFill)
+        rdHexGrid(canvas = canvas, w = gw, h = gh, line = pal.hexLine, accent = withAlpha(pal.hexFill, 0.0), accentFill = withAlpha(pal.hexAccentFill, 0.0))
+        // 不再保留永久高亮的固定蜂巢块：全部底格都参与连续的径向相位波。
+        rdHexWave(canvas = canvas, w = gw, h = gh, phase = rdState.hexPhase * 0.62 + 0.37, strength = 0.18, color = pal.purple)
         // 输出：橙色弱波；回收：绿色强波；换挡：新档位颜色的快速扩散波。
         rdHexWave(canvas = canvas, w = gw, h = gh, phase = rdState.hexPhase, strength = rdState.hexOutputMix, color = pal.orange)
         rdHexWave(canvas = canvas, w = gw, h = gh, phase = rdState.hexPhase + 0.18, strength = rdState.hexRegenMix, color = pal.green)
@@ -1150,7 +1156,8 @@ fun drawRideDashTheme(canvas: DashCanvas, powerFX: PowerFXState, reactiveFX: Rea
 
         // 输出块
         var kw = 0.0
-        var hasPower = false
+        // 已接入车辆 / 控制器时，功率包暂时超时应显示 0.0，而不是误认为从未有过功率源。
+        var hasPower = rdHasPowerSource(s = s)
         val _opt7 = s.vehiclePowerWatts
         if (_opt7 != null) {
             val w = _opt7

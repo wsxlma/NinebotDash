@@ -99,7 +99,7 @@ object TelemetrySourceArbiter {
                 peakPowerWatts = ninebotTelemetry.peakPowerWatts,
                 peakRegenWatts = ninebotTelemetry.peakRegenWatts
             )
-        } else if (bmsPowerFallbackWatts != null) {
+        } else if (bmsPowerFallbackWatts != null && !activeControllerConnected && !ninebotConnected) {
             snap = snap.copy(
                 vehiclePowerWatts = bmsPowerFallbackWatts,
                 peakPowerWatts = max(snap.peakPowerWatts, max(bmsPeakPowerWatts, max(0.0, bmsPowerFallbackWatts))),

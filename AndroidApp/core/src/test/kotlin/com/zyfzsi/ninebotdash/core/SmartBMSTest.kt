@@ -464,6 +464,30 @@ class SmartBMSTest {
         )
         assertEquals(76.2 * 10.0, arbNoVeh.snapshot.vehiclePowerWatts ?: 0.0, 1.0)
 
+        // 车体仍连接时，即使原车功率包暂时过期，也不能被低频 BMS 兜底数据接管。
+        val staleVehicle = VehicleBLETelemetry(
+            powerWatts = 1100.0,
+            lastPowerUpdatedUptimeSec = nowSec - 20.0
+        )
+        val arbStaleVehicle = TelemetrySourceArbiter.merge(
+            baseGpsSnapshot = TelemetrySnapshot(),
+            nowUptimeSec = nowSec + 2.0,
+            preferNinebotBLE = true,
+            ninebotConnected = true,
+            ninebotTelemetry = staleVehicle,
+            ninebotSpeedHz = 5.0,
+            controllerEnabled = false,
+            useControllerSpeed = true,
+            controllerConnected = false,
+            controllerTelemetry = ExternalControllerTelemetry(),
+            controllerSpeedHz = 0.0,
+            bmsPowerFallbackWatts = client.telemetry.dischargePowerWatts,
+            speedHistory = hist,
+            lastHistoryUptimeSec = 0.0
+        )
+        assertNull(arbStaleVehicle.snapshot.vehiclePowerWatts)
+        assertTrue(arbStaleVehicle.snapshot.bleConnected)
+
         // Live toggle invertCurrentDirection on connected client must flip cleanly without double-inversion
         client.updateConfig(
             BMSConfig(
