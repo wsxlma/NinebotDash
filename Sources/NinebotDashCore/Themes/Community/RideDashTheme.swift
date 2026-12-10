@@ -385,12 +385,34 @@ private func rdHexagonPath(cx: Double, cy: Double, r: Double) -> DashPath {
     return p
 }
 
-private func rdHexGrid(canvas: DashCanvas, w: Double, h: Double, line: DashColor, accent: DashColor, accentFill: DashColor) {
+// 蜂巢背景几何缓存：同尺寸下网格只构建一次，逐帧扩散波复用单元格表。
+// 未缓存前每帧要重算 204 个蜂窝的三角/哈希并重建 3 条网格路径，是主界面最大的单帧开销。
+private final class RdHexGeom {
+    var w: Double = -1.0
+    var h: Double = -1.0
+    var accentOn: Bool = false
+    var ready: Bool = false
+    var cells: Int = 0
+    var gridPath: DashPath = DashPath()
+    var accentPath: DashPath = DashPath()
+    var accentFill: DashPath = DashPath()
+    var cx: [Double] = []
+    var cy: [Double] = []
+    var dist: [Double] = []
+    var wob: [Double] = []
+}
+
+private var rdHexGeom = RdHexGeom()
+
+private func rdHexBuild(w: Double, h: Double, accentOn: Bool) {
+    let g = RdHexGeom()
     let r = 32.56
     let colW = 56.4
     let rowH = 48.75
     let cols = ceilInt(w / colW) + 2
     let rows = ceilInt(h / rowH) + 2
+    let centerX = w * 0.5
+    let centerY = h * 0.5
     let grid = DashPath()
     let accents = DashPath()
     let fills = DashPath()
@@ -401,7 +423,7 @@ private func rdHexGrid(canvas: DashCanvas, w: Double, h: Double, line: DashColor
             let cx = toDouble(col) * colW + (row % 2 == 1 ? colW * 0.5 : 0.0) - colW * 0.5
             let cy = toDouble(row) * rowH - rowH
             let seed = row * 37 + col * 11
-            let isAccent = hashUnit(seed, 7) > 0.92
+            let isAccent = accentOn && hashUnit(seed, 7) > 0.92
             var i = 0
             while i < 6 {
                 let a = (-90.0 + 60.0 * toDouble(i)) * DASH_PI / 180.0
@@ -440,17 +462,48 @@ private func rdHexGrid(canvas: DashCanvas, w: Double, h: Double, line: DashColor
             } else {
                 grid.close()
             }
+            g.cx.append(cx)
+            g.cy.append(cy)
+            let ax = dAbs(cx - centerX)
+            let ay = dAbs(cy - centerY)
+            g.dist.append(dMax(ax, ay) * 0.9604 + dMin(ax, ay) * 0.3978)
+            g.wob.append(0.82 + 0.18 * hashUnit(seed, 19))
             col += 1
         }
         row += 1
     }
-    canvas.fillPath(path: fills, color: accentFill)
-    canvas.strokePath(path: grid, color: line, lineWidth: 1.1, cap: DashLineCap.butt, join: DashLineJoin.miter, dash: nil)
-    canvas.strokePath(path: accents, color: accent, lineWidth: 1.4, cap: DashLineCap.butt, join: DashLineJoin.miter, dash: nil)
+    g.gridPath = grid
+    g.accentPath = accents
+    g.accentFill = fills
+    g.cells = g.cx.count
+    g.w = w
+    g.h = h
+    g.accentOn = accentOn
+    g.ready = true
+    rdHexGeom = g
+}
+
+private func rdHexEnsure(w: Double, h: Double, accentOn: Bool) {
+    if rdHexGeom.ready && rdHexGeom.w == w && rdHexGeom.h == h && rdHexGeom.accentOn == accentOn {
+        return
+    }
+    rdHexBuild(w: w, h: h, accentOn: accentOn)
+}
+
+private func rdHexGrid(canvas: DashCanvas, w: Double, h: Double, line: DashColor, accent: DashColor, accentFill: DashColor) {
+    // accent 通道全透明时不参与几何分配（否则这些蜂窝会从底网格里被挖掉，形成暗洞）。
+    let accentOn = accent.a > 0.004 || accentFill.a > 0.004
+    rdHexEnsure(w: w, h: h, accentOn: accentOn)
+    if accentOn {
+        canvas.fillPath(path: rdHexGeom.accentFill, color: accentFill)
+        canvas.strokePath(path: rdHexGeom.accentPath, color: accent, lineWidth: 1.4, cap: DashLineCap.butt, join: DashLineJoin.miter, dash: nil)
+    }
+    canvas.strokePath(path: rdHexGeom.gridPath, color: line, lineWidth: 1.1, cap: DashLineCap.butt, join: DashLineJoin.miter, dash: nil)
 }
 
 // 径向蜂巢波：默认向外扩散；能量回收传入 inward=true，亮度波从外圈逐圈向内收拢。
-// 路径按亮度分三档合批，避免逐蜂窝绘制造成额外绘制开销。
+// 与旧版相比：命中单元表（不再逐帧算三角与哈希）、填充与描边共用同一条路径，
+// 单个发光蜂窝的路径指令从 12 条降到 6 条，整帧绘制指令少一半。
 private func rdHexWave(
     canvas: DashCanvas,
     w: Double,
@@ -464,94 +517,90 @@ private func rdHexWave(
     if strength <= 0.006 {
         return
     }
-    let r = 32.56
-    let colW = 56.4
-    let rowH = 48.75
-    let cols = ceilInt(w / colW) + 2
-    let rows = ceilInt(h / rowH) + 2
-    let centerX = w * 0.5
-    let centerY = h * 0.5
+    rdHexEnsure(w: w, h: h, accentOn: rdHexGeom.accentOn)
+    if rdHexGeom.cells <= 0 {
+        return
+    }
+    let rr = 32.56 - 0.8
+    var ux: [Double] = []
+    var uy: [Double] = []
+    var vi = 0
+    while vi < 6 {
+        let a = (-90.0 + 60.0 * toDouble(vi)) * DASH_PI / 180.0
+        ux.append(rr * dCos(a))
+        uy.append(rr * dSin(a))
+        vi += 1
+    }
     let fill0 = DashPath()
     let fill1 = DashPath()
     let fill2 = DashPath()
-    let line0 = DashPath()
-    let line1 = DashPath()
-    let line2 = DashPath()
-    var row = 0
-    while row < rows {
-        var col = 0
-        while col < cols {
-            let cx = toDouble(col) * colW + (row % 2 == 1 ? colW * 0.5 : 0.0) - colW * 0.5
-            let cy = toDouble(row) * rowH - rowH
-            let ax = dAbs(cx - centerX)
-            let ay = dAbs(cy - centerY)
-            let major = dMax(ax, ay)
-            let minor = dMin(ax, ay)
-            // 八方向径向近似，避免跨平台子集依赖 sqrt。
-            let dist = major * 0.9604 + minor * 0.3978
-            let directedPhase = inward ? phase + dist / 230.0 : phase - dist / 230.0
-            let tail = dRem(directedPhase + 20.0, 1.0)
-            var glow = 0.0
-            if tail < band {
-                glow = (1.0 - tail / band) * strength
-            }
-            if glow > 0.025 {
-                let seed = row * 37 + col * 11
-                glow = glow * (0.82 + 0.18 * hashUnit(seed, 19))
+    var n0 = 0
+    var n1 = 0
+    var n2 = 0
+    let n = rdHexGeom.cells
+    var k = 0
+    while k < n {
+        let dist = rdHexGeom.dist[k]
+        let directedPhase = inward ? phase + dist / 230.0 : phase - dist / 230.0
+        let tail = dRem(directedPhase + 20.0, 1.0)
+        if tail < band {
+            let glowRaw = (1.0 - tail / band) * strength
+            if glowRaw > 0.025 {
+                let cx = rdHexGeom.cx[k]
+                let cy = rdHexGeom.cy[k]
+                let glow = glowRaw * rdHexGeom.wob[k]
                 let bucket = glow >= 0.48 ? 2 : (glow >= 0.18 ? 1 : 0)
                 var i = 0
                 while i < 6 {
-                    let a = (-90.0 + 60.0 * toDouble(i)) * DASH_PI / 180.0
-                    let x = cx + (r - 0.8) * dCos(a)
-                    let y = cy + (r - 0.8) * dSin(a)
+                    let x = cx + ux[i]
+                    let y = cy + uy[i]
                     if bucket == 2 {
                         if i == 0 {
                             fill2.moveTo(x, y)
-                            line2.moveTo(x, y)
                         } else {
                             fill2.lineTo(x, y)
-                            line2.lineTo(x, y)
                         }
                     } else if bucket == 1 {
                         if i == 0 {
                             fill1.moveTo(x, y)
-                            line1.moveTo(x, y)
                         } else {
                             fill1.lineTo(x, y)
-                            line1.lineTo(x, y)
                         }
                     } else {
                         if i == 0 {
                             fill0.moveTo(x, y)
-                            line0.moveTo(x, y)
                         } else {
                             fill0.lineTo(x, y)
-                            line0.lineTo(x, y)
                         }
                     }
                     i += 1
                 }
                 if bucket == 2 {
                     fill2.close()
-                    line2.close()
+                    n2 += 1
                 } else if bucket == 1 {
                     fill1.close()
-                    line1.close()
+                    n1 += 1
                 } else {
                     fill0.close()
-                    line0.close()
+                    n0 += 1
                 }
             }
-            col += 1
         }
-        row += 1
+        k += 1
     }
-    canvas.fillPath(path: fill0, color: withAlpha(color, 0.07 * strength))
-    canvas.fillPath(path: fill1, color: withAlpha(color, 0.14 * strength))
-    canvas.fillPath(path: fill2, color: withAlpha(color, 0.24 * strength))
-    canvas.strokePath(path: line0, color: withAlpha(color, 0.28 * strength), lineWidth: 1.3, cap: DashLineCap.butt, join: DashLineJoin.miter, dash: nil)
-    canvas.strokePath(path: line1, color: withAlpha(color, 0.56 * strength), lineWidth: 1.6, cap: DashLineCap.butt, join: DashLineJoin.miter, dash: nil)
-    canvas.strokePath(path: line2, color: withAlpha(color, 0.88 * strength), lineWidth: 2.0, cap: DashLineCap.butt, join: DashLineJoin.miter, dash: nil)
+    if n0 > 0 {
+        canvas.fillPath(path: fill0, color: withAlpha(color, 0.07 * strength))
+        canvas.strokePath(path: fill0, color: withAlpha(color, 0.28 * strength), lineWidth: 1.3, cap: DashLineCap.butt, join: DashLineJoin.miter, dash: nil)
+    }
+    if n1 > 0 {
+        canvas.fillPath(path: fill1, color: withAlpha(color, 0.14 * strength))
+        canvas.strokePath(path: fill1, color: withAlpha(color, 0.56 * strength), lineWidth: 1.6, cap: DashLineCap.butt, join: DashLineJoin.miter, dash: nil)
+    }
+    if n2 > 0 {
+        canvas.fillPath(path: fill2, color: withAlpha(color, 0.24 * strength))
+        canvas.strokePath(path: fill2, color: withAlpha(color, 0.88 * strength), lineWidth: 2.0, cap: DashLineCap.butt, join: DashLineJoin.miter, dash: nil)
+    }
 }
 
 private func rdHazardBand(canvas: DashCanvas, x: Double, y: Double, w: Double, h: Double, color: DashColor, period: Double, stripe: Double) {
