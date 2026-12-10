@@ -527,7 +527,7 @@ public func shouldSkipBaseThemeForNitro(
     nitroFX: NitroOverlayFXState
 ) -> Bool {
     if theme == .ridedash {
-        return isNitroOverlayFXVisible(nitroFX)
+        return nitroFX.activeMix >= 0.62
     }
     if !theme.capabilities.hasCustomNitroEffect {
         return defaultNitroEffectIsFullyOpaque(nitroFX)

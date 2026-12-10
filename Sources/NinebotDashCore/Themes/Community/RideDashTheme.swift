@@ -699,7 +699,8 @@ private func rdDrawDecimal(
     rightX: Double,
     top: Double,
     u: Double,
-    color: DashColor
+    color: DashColor,
+    negative: Bool = false
 ) {
     let drawU = u * rdFontScale
     let drawTop = top - (drawU - u) * 50.0
@@ -719,6 +720,15 @@ private func rdDrawDecimal(
         rdDrawGlyph(canvas: canvas, d: rdDigitAt(w, i), pen: pen, top: drawTop, u: drawU, color: color)
         pen -= rdAdvance * drawU
         i += 1
+    }
+    // 负号（回收）：横杠贴在整数左侧，不改变右对齐基准。
+    if negative {
+        let minusW = rdAdvance * 0.46 * drawU
+        let minusH = 8.0 * drawU
+        canvas.fillRect(
+            rect: DashRect(x: pen + 4.0 * drawU, y: drawTop + 46.0 * drawU, width: minusW, height: minusH),
+            color: color
+        )
     }
 }
 
@@ -1038,8 +1048,10 @@ private func rdOutputBlock(canvas: DashCanvas, lay: RdLayout, pal: RdPalette, kw
     let v = dAbs(kw)
     let whole = floorInt(v)
     let frac = iClamp(roundInt((v - toDouble(whole)) * 10.0), 0, 9)
+    // 回收为负值：显示负数，不吞符号。
+    let negative = kw < 0.0 && (whole > 0 || frac > 0)
     if hasPower {
-        rdDrawDecimal(canvas: canvas, whole: whole, frac: frac, rightX: lay.outRightX, top: top, u: u, color: pal.white)
+        rdDrawDecimal(canvas: canvas, whole: whole, frac: frac, rightX: lay.outRightX, top: top, u: u, color: pal.white, negative: negative)
     } else {
         rdText(canvas: canvas,
             text: "--.-", x: lay.outRightX, y: 277.0,
@@ -2526,6 +2538,8 @@ public func drawRideDashNitroEffect(canvas: DashCanvas, ctx: NitroEffectContext)
     if mix <= 0.006 {
         return
     }
+    // 整页可见度：保持期恒为 1，退出时随 activeMix 淡出，且全程不透明（不透出渲染器黑底）。
+    let pageA = dClamp(mix / 0.62, 0.0, 1.0)
     let sp = ctx.screen
     let ws = dMax(0.25, sp.width / 848.0)
     let hs = dMax(0.25, sp.height / 480.0)
@@ -2544,7 +2558,7 @@ public func drawRideDashNitroEffect(canvas: DashCanvas, ctx: NitroEffectContext)
     canvas.save()
     canvas.fillRect(
         rect: DashRect(x: 0.0, y: 0.0, width: sp.width, height: sp.height),
-        color: withAlpha(bg, dClamp(mix * 2.2, 0.0, 1.0))
+        color: withAlpha(mixColor(pal.bg, bg, pageA), pageA)
     )
     canvas.translate(dx: offX, dy: offY)
     canvas.scale(sx: uni, sy: uni)
@@ -2553,7 +2567,7 @@ public func drawRideDashNitroEffect(canvas: DashCanvas, ctx: NitroEffectContext)
     canvas.translate(dx: gx0, dy: gy0)
     rdHexGrid(
         canvas: canvas, w: gw, h: gh,
-        line: rgba(190.0, 140.0, 255.0, 0.34 * mix),
+        line: rgba(190.0, 140.0, 255.0, 0.34 * pageA),
         accent: rgba(190.0, 140.0, 255.0, 0.0),
         accentFill: withAlpha(pal.orange, 0.0)
     )
@@ -2561,12 +2575,12 @@ public func drawRideDashNitroEffect(canvas: DashCanvas, ctx: NitroEffectContext)
     let waveT = ctx.fx.effectTime
     rdHexWave(
         canvas: canvas, w: gw, h: gh,
-        phase: waveT * 1.75 + 0.12, strength: 1.0 * mix, band: 0.42,
+        phase: waveT * 1.75 + 0.12, strength: 1.0 * pageA, band: 0.42,
         color: rgba(255.0, 198.0, 74.0)
     )
     rdHexWave(
         canvas: canvas, w: gw, h: gh,
-        phase: waveT * 1.12 + 0.55, strength: 0.70 * mix, band: 0.38,
+        phase: waveT * 1.12 + 0.55, strength: 0.70 * pageA, band: 0.38,
         color: rgba(198.0, 150.0, 255.0)
     )
     canvas.restore()
@@ -2576,7 +2590,7 @@ public func drawRideDashNitroEffect(canvas: DashCanvas, ctx: NitroEffectContext)
         gearLabel = ctx.s.vehicleGear.label
     }
     let slantK = rdNitroSlantK(label: gearLabel)
-    rdNitroBands(canvas: canvas, gx0: gx0, gw: gw, now: now, mix: mix, slantK: slantK)
+    rdNitroBands(canvas: canvas, gx0: gx0, gw: gw, now: now, mix: pageA, slantK: slantK)
 
     // 巨型切角车速（幽灵零补位）：从主界面车速位置与字号连续放大到氮气尺寸，退场时连续缩回。
     let zoomRaw = dClamp(ctx.fx.effectTime / 0.62, 0.0, 1.0)
@@ -2588,18 +2602,18 @@ public func drawRideDashNitroEffect(canvas: DashCanvas, ctx: NitroEffectContext)
     rdDrawIntGroup(
         canvas: canvas, value: speedInt, cells: 3,
         rightX: dLerp(536.0, 592.4, zoomK), top: dLerp(110.0, 111.7, zoomK), u: speedU,
-        bright: pal.white, ghost: mixColor(bg, pal.white, 0.10), scan: withAlpha(bg, 0.30),
+        bright: withAlpha(pal.white, pageA), ghost: withAlpha(mixColor(bg, pal.white, 0.10), pageA), scan: withAlpha(bg, 0.30 * pageA),
         fontScale: dLerp(rdFontScale, rdNitroFontScale, zoomK)
     )
     // 氮气单位使用独立 1.10 倍，并放在车速右侧，避开下方三条警戒带。
     rdNitroText(canvas: canvas,
         text: "KM/H", x: 620.0, y: 298.0,
-        size: 32.0, weight: DashFontWeight.heavy, color: pal.white,
+        size: 32.0, weight: DashFontWeight.heavy, color: withAlpha(pal.white, pageA),
         align: DashTextAlign.left, skew: -0.14, kern: 1.2
     )
     rdNitroText(canvas: canvas,
         text: "時速", x: 620.0, y: 332.0,
-        size: 18.0, weight: DashFontWeight.bold, color: pal.orange,
+        size: 18.0, weight: DashFontWeight.bold, color: withAlpha(pal.orange, pageA),
         align: DashTextAlign.left
     )
     canvas.restore()

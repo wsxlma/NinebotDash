@@ -516,7 +516,7 @@ private fun rdDrawIntGroup(canvas: DashCanvas, value: Int, cells: Int, rightX: D
 }
 
 /// 右对齐「整数.小数」读数（无幽灵零），小数点按原型比例绘制。
-private fun rdDrawDecimal(canvas: DashCanvas, whole: Int, frac: Int, rightX: Double, top: Double, u: Double, color: DashColor) {
+private fun rdDrawDecimal(canvas: DashCanvas, whole: Int, frac: Int, rightX: Double, top: Double, u: Double, color: DashColor, negative: Boolean = false) {
     val drawU = u * rdFontScale
     val drawTop = top - (drawU - u) * 50.0
     val w = iMax(0, whole)
@@ -532,6 +532,12 @@ private fun rdDrawDecimal(canvas: DashCanvas, whole: Int, frac: Int, rightX: Dou
         rdDrawGlyph(canvas = canvas, d = rdDigitAt(w, i), pen = pen, top = drawTop, u = drawU, color = color)
         pen -= rdAdvance * drawU
         i += 1
+    }
+    // 负号（回收）：横杠贴在整数左侧，不改变右对齐基准。
+    if (negative) {
+        val minusW = rdAdvance * 0.46 * drawU
+        val minusH = 8.0 * drawU
+        canvas.fillRect( rect = DashRect(x = pen + 4.0 * drawU, y = drawTop + 46.0 * drawU, width = minusW, height = minusH), color = color )
     }
 }
 
@@ -727,8 +733,10 @@ private fun rdOutputBlock(canvas: DashCanvas, lay: RdLayout, pal: RdPalette, kw:
     val v = dAbs(kw)
     val whole = floorInt(v)
     val frac = iClamp(roundInt((v - toDouble(whole)) * 10.0), 0, 9)
+    // 回收为负值：显示负数，不吞符号。
+    val negative = kw < 0.0 && (whole > 0 || frac > 0)
     if (hasPower) {
-        rdDrawDecimal(canvas = canvas, whole = whole, frac = frac, rightX = lay.outRightX, top = top, u = u, color = pal.white)
+        rdDrawDecimal(canvas = canvas, whole = whole, frac = frac, rightX = lay.outRightX, top = top, u = u, color = pal.white, negative = negative)
     } else {
         rdText(canvas = canvas, text = "--.-", x = lay.outRightX, y = 277.0, size = 34.0, weight = DashFontWeight.HEAVY, color = withAlpha(pal.white, 0.40), align = DashTextAlign.RIGHT, skew = -0.20 )
     }
@@ -1833,6 +1841,8 @@ fun drawRideDashNitroEffect(canvas: DashCanvas, ctx: NitroEffectContext) {
     if (mix <= 0.006) {
         return
     }
+    // 整页可见度：保持期恒为 1，退出时随 activeMix 淡出，且全程不透明（不透出渲染器黑底）。
+    val pageA = dClamp(mix / 0.62, 0.0, 1.0)
     val sp = ctx.screen
     val ws = dMax(0.25, sp.width / 848.0)
     val hs = dMax(0.25, sp.height / 480.0)
@@ -1849,17 +1859,17 @@ fun drawRideDashNitroEffect(canvas: DashCanvas, ctx: NitroEffectContext) {
     val speedInt = iMax(0, roundInt(ctx.s.speedKmh))
 
     canvas.save()
-    canvas.fillRect( rect = DashRect(x = 0.0, y = 0.0, width = sp.width, height = sp.height), color = withAlpha(bg, dClamp(mix * 2.2, 0.0, 1.0)) )
+    canvas.fillRect( rect = DashRect(x = 0.0, y = 0.0, width = sp.width, height = sp.height), color = withAlpha(mixColor(pal.bg, bg, pageA), pageA) )
     canvas.translate(dx = offX, dy = offY)
     canvas.scale(sx = uni, sy = uni)
 
     canvas.save()
     canvas.translate(dx = gx0, dy = gy0)
-    rdHexGrid( canvas = canvas, w = gw, h = gh, line = rgba(190.0, 140.0, 255.0, 0.34 * mix), accent = rgba(190.0, 140.0, 255.0, 0.0), accentFill = withAlpha(pal.orange, 0.0) )
+    rdHexGrid( canvas = canvas, w = gw, h = gh, line = rgba(190.0, 140.0, 255.0, 0.34 * pageA), accent = rgba(190.0, 140.0, 255.0, 0.0), accentFill = withAlpha(pal.orange, 0.0) )
     // 中段不加额外信息，只提高底网格与双层扩散波的可见度。
     val waveT = ctx.fx.effectTime
-    rdHexWave( canvas = canvas, w = gw, h = gh, phase = waveT * 1.75 + 0.12, strength = 1.0 * mix, band = 0.42, color = rgba(255.0, 198.0, 74.0) )
-    rdHexWave( canvas = canvas, w = gw, h = gh, phase = waveT * 1.12 + 0.55, strength = 0.70 * mix, band = 0.38, color = rgba(198.0, 150.0, 255.0) )
+    rdHexWave( canvas = canvas, w = gw, h = gh, phase = waveT * 1.75 + 0.12, strength = 1.0 * pageA, band = 0.42, color = rgba(255.0, 198.0, 74.0) )
+    rdHexWave( canvas = canvas, w = gw, h = gh, phase = waveT * 1.12 + 0.55, strength = 0.70 * pageA, band = 0.38, color = rgba(198.0, 150.0, 255.0) )
     canvas.restore()
 
     var gearLabel = ""
@@ -1867,7 +1877,7 @@ fun drawRideDashNitroEffect(canvas: DashCanvas, ctx: NitroEffectContext) {
         gearLabel = ctx.s.vehicleGear.label
     }
     val slantK = rdNitroSlantK(label = gearLabel)
-    rdNitroBands(canvas = canvas, gx0 = gx0, gw = gw, now = now, mix = mix, slantK = slantK)
+    rdNitroBands(canvas = canvas, gx0 = gx0, gw = gw, now = now, mix = pageA, slantK = slantK)
 
     // 巨型切角车速（幽灵零补位）：从主界面车速位置与字号连续放大到氮气尺寸，退场时连续缩回。
     val zoomRaw = dClamp(ctx.fx.effectTime / 0.62, 0.0, 1.0)
@@ -1876,9 +1886,9 @@ fun drawRideDashNitroEffect(canvas: DashCanvas, ctx: NitroEffectContext) {
     val zoomK = dMin(zoomEased, mix)
     val drift = dClamp((ctx.fx.effectTime - 0.62) / 2.6, 0.0, 1.0) * 0.025
     val speedU = dLerp(1.5621, 2.331, zoomK) * (1.0 + drift * zoomK)
-    rdDrawIntGroup( canvas = canvas, value = speedInt, cells = 3, rightX = dLerp(536.0, 592.4, zoomK), top = dLerp(110.0, 111.7, zoomK), u = speedU, bright = pal.white, ghost = mixColor(bg, pal.white, 0.10), scan = withAlpha(bg, 0.30), fontScale = dLerp(rdFontScale, rdNitroFontScale, zoomK) )
+    rdDrawIntGroup( canvas = canvas, value = speedInt, cells = 3, rightX = dLerp(536.0, 592.4, zoomK), top = dLerp(110.0, 111.7, zoomK), u = speedU, bright = withAlpha(pal.white, pageA), ghost = withAlpha(mixColor(bg, pal.white, 0.10), pageA), scan = withAlpha(bg, 0.30 * pageA), fontScale = dLerp(rdFontScale, rdNitroFontScale, zoomK) )
     // 氮气单位使用独立 1.10 倍，并放在车速右侧，避开下方三条警戒带。
-    rdNitroText(canvas = canvas, text = "KM/H", x = 620.0, y = 298.0, size = 32.0, weight = DashFontWeight.HEAVY, color = pal.white, align = DashTextAlign.LEFT, skew = -0.14, kern = 1.2 )
-    rdNitroText(canvas = canvas, text = "時速", x = 620.0, y = 332.0, size = 18.0, weight = DashFontWeight.BOLD, color = pal.orange, align = DashTextAlign.LEFT )
+    rdNitroText(canvas = canvas, text = "KM/H", x = 620.0, y = 298.0, size = 32.0, weight = DashFontWeight.HEAVY, color = withAlpha(pal.white, pageA), align = DashTextAlign.LEFT, skew = -0.14, kern = 1.2 )
+    rdNitroText(canvas = canvas, text = "時速", x = 620.0, y = 332.0, size = 18.0, weight = DashFontWeight.BOLD, color = withAlpha(pal.orange, pageA), align = DashTextAlign.LEFT )
     canvas.restore()
 }

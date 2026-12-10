@@ -56,7 +56,7 @@ fun shouldSkipBaseThemeForNitro(
     theme: DashboardTheme,
     nitroFX: NitroOverlayFXState
 ): Boolean {
-    if (theme == DashboardTheme.RIDEDASH) return isNitroOverlayFXVisible(nitroFX)
+    if (theme == DashboardTheme.RIDEDASH) return nitroFX.activeMix >= 0.62
     if (!theme.capabilities.hasCustomNitroEffect) {
         return defaultNitroEffectIsFullyOpaque(nitroFX)
     }
