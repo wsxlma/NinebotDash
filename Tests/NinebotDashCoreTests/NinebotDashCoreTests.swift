@@ -5504,9 +5504,11 @@ final class NinebotDashCoreTests: XCTestCase {
                 "\(theme.rawValue) must omit all 'bar' units from TPMS per Spec v3.3 (texts: \(canvas.texts))"
             )
             XCTAssertEqual(canvas.tpmsSizes.count, 2, "\(theme.rawValue) must render F/R 2.4 & 2.6 TPMS")
+            let tpmsMin = theme == .ridedash ? 18.4 : 16.0
+            let tpmsMax = theme == .ridedash ? 21.85 : 19.0
             for sz in canvas.tpmsSizes {
-                XCTAssertGreaterThanOrEqual(sz, 16.0, "\(theme.rawValue) TPMS font size (\(sz)pt) must be enlarged (>= 16pt) per Spec v3.3")
-                XCTAssertLessThanOrEqual(sz, 19.0, "\(theme.rawValue) TPMS font size (\(sz)pt) must stay subordinate (<= 19pt) per Spec v3.3")
+                XCTAssertGreaterThanOrEqual(sz, tpmsMin, "\(theme.rawValue) TPMS font size (\(sz)pt) must follow the theme scale")
+                XCTAssertLessThanOrEqual(sz, tpmsMax, "\(theme.rawValue) TPMS font size (\(sz)pt) must follow the theme scale")
             }
             if theme == .lightDots {
                 // LightDots stays dead-center (x=424 on 848x480) with enlarged speed even when navigation is active
@@ -6605,11 +6607,11 @@ final class NinebotDashCoreTests: XCTestCase {
 
     func testPluggableNitroEffectDispatchDefaultAndCustomOverride() throws {
         // 1. Themes declaring `// nitroEntry:` opt into custom Nitro effects; others default to built-in Nitro
-        let customNitroThemes: Set<DashboardTheme> = [.freedom, .outProud, .sixStars]
+        let customNitroThemes: Set<DashboardTheme> = [.freedom, .outProud, .sixStars, .ridedash]
         for theme in DashboardTheme.allCases {
             if customNitroThemes.contains(theme) {
                 XCTAssertTrue(theme.capabilities.hasCustomNitroEffect, "\(theme.rawValue) declares custom nitroEntry")
-                XCTAssertEqual(theme.capabilities.nitroOpaqueTakeover, theme == .freedom, theme.rawValue)
+                XCTAssertEqual(theme.capabilities.nitroOpaqueTakeover, theme == .freedom || theme == .ridedash, theme.rawValue)
             } else {
                 XCTAssertFalse(theme.capabilities.hasCustomNitroEffect, "\(theme.rawValue) has no nitroEntry and must use default Nitro")
                 XCTAssertFalse(theme.capabilities.nitroOpaqueTakeover)
@@ -8257,7 +8259,7 @@ final class NinebotDashCoreTests: XCTestCase {
         XCTAssertTrue(DashboardTheme.gearShift.capabilities.requiresNinebotBLE)
         XCTAssertTrue(DashboardTheme.motoSport.capabilities.usesGear)
         XCTAssertFalse(DashboardTheme.motoSport.capabilities.requiresNinebotBLE)
-        let gearAwareThemes: Set<DashboardTheme> = [.gearShift, .motoSport, .freedom, .studio4580012345, .papaya720, .outProud, .sixStars]
+        let gearAwareThemes: Set<DashboardTheme> = [.gearShift, .motoSport, .freedom, .studio4580012345, .papaya720, .outProud, .sixStars, .ridedash]
         for theme in gearAwareThemes {
             XCTAssertTrue(theme.capabilities.usesGear)
         }

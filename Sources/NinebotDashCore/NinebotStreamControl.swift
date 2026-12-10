@@ -206,6 +206,7 @@ public final class DashboardFrameGate {
         var telemetrySource: TelemetrySource
         var bleConnected: Bool
         var dashboardConnected: Bool
+        var vehicleMainPowerOn: Bool?
         var maxScaleBucket: Int
         var speedTenth: Int
         var powerBucket: Int
@@ -357,6 +358,11 @@ public final class DashboardFrameGate {
         let wallpaperVeilTransitionActive = wallpaperActive
             && s.wallpaper.dynamicRidingVeil
             && (now - lastWallpaperVeilTransitionUptime) < 2.6
+        // 电源 / P 档切换和气温刷新都属于视觉状态变化，必须在停车时立即投送。
+        var weatherTemperatureKey = -999
+        if let tempC = s.weather.temperatureC {
+            weatherTemperatureKey = Int((tempC * 10.0).rounded())
+        }
 
         let current = VisualState(
             themeId: themeId,
@@ -364,6 +370,7 @@ public final class DashboardFrameGate {
             telemetrySource: s.telemetrySource,
             bleConnected: s.bleConnected,
             dashboardConnected: s.dashboardConnected,
+            vehicleMainPowerOn: s.vehicleMainPowerOn,
             maxScaleBucket: Int(maxScale.rounded()),
             speedTenth: Int((speed * 10.0).rounded()),
             powerBucket: Int((watts / 15.0).rounded()),
@@ -386,7 +393,7 @@ public final class DashboardFrameGate {
             navHeadingBucket: navSessionActive ? Int((((s.navigation?.isNorthUp == true) ? (s.navigation?.riderHeadingDeg ?? 0.0) : (s.navigation?.mapHeadingDeg ?? 0.0)) / 3.0).rounded()) : 0,
             navRoadKey: navSessionActive ? "\(s.navigation?.nextRoadName ?? "")|\(s.navigation?.destinationName ?? "")" : "",
             navSimpleMode: navSessionActive ? (s.navigation?.simpleMode ?? false) : false,
-            weatherKey: "\(s.weather.rainAlert)|\(s.weather.alertText)",
+            weatherKey: "\(s.weather.rainAlert)|\(s.weather.alertText)|\(s.weather.conditionText)|\(weatherTemperatureKey)",
             nitroActive: nitroActiveNow,
             nitroBucket: s.nitro.isEnabled ? Int(s.nitro.levelPercent.rounded()) : -1,
             gearKey: currentGearKey,

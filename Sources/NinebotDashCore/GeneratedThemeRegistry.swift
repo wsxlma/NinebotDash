@@ -31,6 +31,7 @@ public enum DashboardTheme: String, CaseIterable, Codable, Sendable, Identifiabl
     case pocketArcade = "pocketarcade"
     case coinOp = "coinop"
     case chromaFlux = "chromaflux"
+    case ridedash = "ridedash"
     case studio4580012345 = "studio4580012345"
     case asuka = "asuka"
     case hajimiao = "hajimiao"
@@ -76,6 +77,7 @@ public enum DashboardTheme: String, CaseIterable, Codable, Sendable, Identifiabl
         case .pocketArcade: return .community
         case .coinOp: return .community
         case .chromaFlux: return .community
+        case .ridedash: return .community
         case .studio4580012345: return .community
         case .asuka: return .community
         case .hajimiao: return .community
@@ -117,6 +119,7 @@ public enum DashboardTheme: String, CaseIterable, Codable, Sendable, Identifiabl
         case .pocketArcade: return false
         case .coinOp: return false
         case .chromaFlux: return false
+        case .ridedash: return false
         case .studio4580012345: return false
         case .asuka: return false
         case .hajimiao: return false
@@ -154,6 +157,7 @@ public enum DashboardTheme: String, CaseIterable, Codable, Sendable, Identifiabl
         case .pocketArcade: return ThemeCapabilities(isReactiveLayout: true, supportsNavigation: true, usesMapBackdrop: true, isContinuousDynamic: false, usesFullScreenMap: false, requiresNinebotBLE: false, usesGear: false, hasCustomNitroEffect: false, nitroOpaqueTakeover: false, supportsCustomWallpaper: false)
         case .coinOp: return ThemeCapabilities(isReactiveLayout: true, supportsNavigation: true, usesMapBackdrop: true, isContinuousDynamic: false, usesFullScreenMap: false, requiresNinebotBLE: false, usesGear: false, hasCustomNitroEffect: false, nitroOpaqueTakeover: false, supportsCustomWallpaper: false)
         case .chromaFlux: return ThemeCapabilities(isReactiveLayout: true, supportsNavigation: true, usesMapBackdrop: true, isContinuousDynamic: true, usesFullScreenMap: false, requiresNinebotBLE: false, usesGear: false, hasCustomNitroEffect: false, nitroOpaqueTakeover: false, supportsCustomWallpaper: false)
+        case .ridedash: return ThemeCapabilities(isReactiveLayout: true, supportsNavigation: true, usesMapBackdrop: true, isContinuousDynamic: true, usesFullScreenMap: false, requiresNinebotBLE: false, usesGear: true, hasCustomNitroEffect: true, nitroOpaqueTakeover: true, supportsCustomWallpaper: false)
         case .studio4580012345: return ThemeCapabilities(isReactiveLayout: true, supportsNavigation: true, usesMapBackdrop: true, isContinuousDynamic: false, usesFullScreenMap: false, requiresNinebotBLE: false, usesGear: true, hasCustomNitroEffect: false, nitroOpaqueTakeover: false, supportsCustomWallpaper: false)
         case .asuka: return ThemeCapabilities(isReactiveLayout: true, supportsNavigation: true, usesMapBackdrop: true, isContinuousDynamic: true, usesFullScreenMap: false, requiresNinebotBLE: false, usesGear: false, hasCustomNitroEffect: false, nitroOpaqueTakeover: false, supportsCustomWallpaper: false)
         case .hajimiao: return ThemeCapabilities(isReactiveLayout: true, supportsNavigation: true, usesMapBackdrop: true, isContinuousDynamic: true, usesFullScreenMap: false, requiresNinebotBLE: false, usesGear: false, hasCustomNitroEffect: false, nitroOpaqueTakeover: false, supportsCustomWallpaper: false)
@@ -191,6 +195,7 @@ public enum DashboardTheme: String, CaseIterable, Codable, Sendable, Identifiabl
         case .pocketArcade: return ThemeCompatibility(brands: [.ninebot, .zeeho], screens: [.fourThreeInch, .fiveInch, .sixTwoInch, .sevenInch], supportsAllBrands: true, supportsAllScreens: true)
         case .coinOp: return ThemeCompatibility(brands: [.ninebot, .zeeho], screens: [.fourThreeInch, .fiveInch, .sixTwoInch, .sevenInch], supportsAllBrands: true, supportsAllScreens: true)
         case .chromaFlux: return ThemeCompatibility(brands: [.ninebot, .zeeho], screens: [.fourThreeInch, .fiveInch, .sixTwoInch, .sevenInch], supportsAllBrands: true, supportsAllScreens: true)
+        case .ridedash: return ThemeCompatibility(brands: [.ninebot, .zeeho], screens: [.fourThreeInch, .fiveInch, .sixTwoInch, .sevenInch], supportsAllBrands: true, supportsAllScreens: true)
         case .studio4580012345: return ThemeCompatibility(brands: [.ninebot, .zeeho], screens: [.fourThreeInch, .fiveInch, .sixTwoInch, .sevenInch], supportsAllBrands: true, supportsAllScreens: true)
         case .asuka: return ThemeCompatibility(brands: [.ninebot, .zeeho], screens: [.fourThreeInch, .fiveInch, .sixTwoInch, .sevenInch], supportsAllBrands: true, supportsAllScreens: true)
         case .hajimiao: return ThemeCompatibility(brands: [.ninebot, .zeeho], screens: [.fourThreeInch, .fiveInch, .sixTwoInch, .sevenInch], supportsAllBrands: true, supportsAllScreens: true)
@@ -228,6 +233,7 @@ public enum DashboardTheme: String, CaseIterable, Codable, Sendable, Identifiabl
         case .pocketArcade: return [.pixel]
         case .coinOp: return [.pixel]
         case .chromaFlux: return [.racing, .scifi]
+        case .ridedash: return [.scifi, .mechanical, .racing]
         case .studio4580012345: return [.racing, .mechanical]
         case .asuka: return [.scifi, .mechanical]
         case .hajimiao: return [.scifi, .racing]
@@ -282,6 +288,7 @@ public enum DashboardTheme: String, CaseIterable, Codable, Sendable, Identifiabl
         case .pocketArcade: return "掌上街机"
         case .coinOp: return "投币乐园"
         case .chromaFlux: return "流光速域"
+        case .ridedash: return "RIDE DASH"
         case .studio4580012345: return "Ferrari Giallo"
         case .asuka: return "明日香 · 贰号机"
         case .hajimiao: return "哈吉喵"
@@ -318,6 +325,7 @@ public enum DashboardTheme: String, CaseIterable, Codable, Sendable, Identifiabl
         case .pocketArcade: return "口袋骑手"
         case .coinOp: return "紫晶游乐厅"
         case .chromaFlux: return "流光速域"
+        case .ridedash: return "EVA 仪表"
         case .studio4580012345: return "Ferrari Giallo"
         case .asuka: return "插入栓座舱"
         case .hajimiao: return "异色瞳猫娘"
@@ -354,6 +362,7 @@ public enum DashboardTheme: String, CaseIterable, Codable, Sendable, Identifiabl
         case .pocketArcade: return "街机时速 · 本次极速 · 24 小时时钟"
         case .coinOp: return "投币街机 · 像素道具 · 棋盘计分"
         case .chromaFlux: return "渐变斜刻度 · 双侧功率弧"
+        case .ridedash: return "蜂巢网格 · 斜纹警示带 · 自绘切角数字 · 档位六边形"
         case .studio4580012345: return "Adaptive instrument cluster"
         case .asuka: return "中央驾驶员 · 同步率光带 · 双模导航"
         case .hajimiao: return "三挡变阻器神圣进化 · 眨眼Wink摇尾 · 导航同屏"
@@ -391,6 +400,7 @@ public enum DashboardTheme: String, CaseIterable, Codable, Sendable, Identifiabl
         case .pocketArcade: return "橙色街机显示实时时速，底栏两侧常驻本次极速与当前时间。骑手上方显示整瓦功率或纵向 G，开启导航后骑手切换为路线并避开原车浮窗。"
         case .coinOp: return "亮紫棋盘中央的红橙街机显示时速与实时功率（仅手机测速时显示纵向 G 值），左右计分区常驻本次极速和当前时间，底部记录单程里程。导航出现时占用上方空位。"
         case .chromaFlux: return "透视光轨环绕中央车速，顶部 26 根渐变斜刻度随车速逐格点亮。双侧功率弧随给油上升、松油回落，内沿显示回收或制动力度。车速下方显示整瓦功率或纵向 G，底栏汇集单程、均速和极速，并随数据来源显示天气、气温及电压。"
+        case .ridedash: return "1:1 复刻 RIDE DASH OS v0.5-EVA 原型：尖顶蜂巢网格、上下斜纹警示带、自绘切角斜体数字（幽灵零补位）、档位双线六边形、输出与量程条、胎压与同步曲线底栏；警告、超载、驻车三种全屏状态按功率、氮气与整车电源触发，5 寸实机自动避开顶部状态栏与右上悬浮框。"
         case .studio4580012345: return "Live drive power sweeps a gold dial in 100 W marks with damped virtual gears every 1000 W, switching to longitudinal G in phone-only mode."
         case .asuka: return "明日香的头肩和胸口随呼吸起伏，发梢随风摆动，双眼自然眨动。身后双层八角环交替外扩，流焰与火星升起。左翼显示车速与功率或纵向 G，巡航显示车电；小屏用转向提示，大屏可展开地图。"
         case .hajimiao: return "二次元星梦猫娘三挡滑动变阻器动态座舱：随车速（0-25 / 25-50 / 50+ km/h 或峰值满把）由双手托腮卖萌猫娘丝滑蜕变为自信微笑站姿与星穹捧星祈愿神女，联动色温升温、丁达尔圣光束与三挡变阻器游标条。"
@@ -428,6 +438,7 @@ public enum DashboardTheme: String, CaseIterable, Codable, Sendable, Identifiabl
         case .pocketArcade: return "cixiangtao"
         case .coinOp: return "cixiangtao"
         case .chromaFlux: return "@SilenceXSJ"
+        case .ridedash: return "@小刘不柒糖"
         case .studio4580012345: return "@chang797"
         case .asuka: return "SilenceXSJ"
         case .hajimiao: return "@JZSTAR01"
@@ -465,6 +476,7 @@ public enum DashboardTheme: String, CaseIterable, Codable, Sendable, Identifiabl
         case .pocketArcade: return "https://github.com/cixiangtao"
         case .coinOp: return "https://github.com/cixiangtao"
         case .chromaFlux: return "https://github.com/SilenceXSJ"
+        case .ridedash: return "https://github.com/wsxlma"
         case .studio4580012345: return "https://github.com/chang797"
         case .asuka: return "https://github.com/SilenceXSJ"
         case .hajimiao: return "https://github.com/JZSTAR01"
@@ -509,6 +521,7 @@ public func dispatchRegisteredTheme(
     case .pocketArcade: drawPocketArcadeTheme(canvas: canvas, powerFX: powerFX, reactiveFX: reactiveFX, s: snapshot)
     case .coinOp: drawCoinOpTheme(canvas: canvas, powerFX: powerFX, reactiveFX: reactiveFX, s: snapshot)
     case .chromaFlux: drawChromaFluxTheme(canvas: canvas, powerFX: powerFX, reactiveFX: reactiveFX, s: snapshot)
+    case .ridedash: drawRideDashTheme(canvas: canvas, powerFX: powerFX, reactiveFX: reactiveFX, s: snapshot)
     case .studio4580012345: drawStudio4580012345Theme(canvas: canvas, powerFX: powerFX, reactiveFX: reactiveFX, s: snapshot)
     case .asuka: drawAsukaTheme(canvas: canvas, powerFX: powerFX, reactiveFX: reactiveFX, s: snapshot)
     case .hajimiao: drawHajimiaoTheme(canvas: canvas, powerFX: powerFX, reactiveFX: reactiveFX, s: snapshot)
@@ -526,6 +539,9 @@ public func shouldSkipBaseThemeForNitro(
     theme: DashboardTheme,
     nitroFX: NitroOverlayFXState
 ) -> Bool {
+    if theme == .ridedash {
+        return nitroFX.activeMix >= 0.62
+    }
     if !theme.capabilities.hasCustomNitroEffect {
         return defaultNitroEffectIsFullyOpaque(nitroFX)
     }
@@ -575,6 +591,7 @@ public func dispatchRegisteredNitroEffect(
     case .pocketArcade: drawDefaultNitroEffect(canvas: canvas, ctx: ctx)
     case .coinOp: drawDefaultNitroEffect(canvas: canvas, ctx: ctx)
     case .chromaFlux: drawDefaultNitroEffect(canvas: canvas, ctx: ctx)
+    case .ridedash: drawRideDashNitroEffect(canvas: canvas, ctx: ctx)
     case .studio4580012345: drawDefaultNitroEffect(canvas: canvas, ctx: ctx)
     case .asuka: drawDefaultNitroEffect(canvas: canvas, ctx: ctx)
     case .hajimiao: drawDefaultNitroEffect(canvas: canvas, ctx: ctx)

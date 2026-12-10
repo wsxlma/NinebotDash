@@ -5,6 +5,7 @@
 package com.zyfzsi.ninebotdash
 
 import com.zyfzsi.ninebotdash.core.battery.BatterySourceKind
+import com.zyfzsi.ninebotdash.core.stream.DashboardFrameGate
 import com.zyfzsi.ninebotdash.core.telemetry.DashboardBrand
 import com.zyfzsi.ninebotdash.core.telemetry.DashboardScreenSize
 import com.zyfzsi.ninebotdash.core.telemetry.DashboardTheme
@@ -16,6 +17,7 @@ import com.zyfzsi.ninebotdash.core.telemetry.ThemeStyleTag
 import com.zyfzsi.ninebotdash.core.telemetry.ThemeTier
 import com.zyfzsi.ninebotdash.core.telemetry.TirePressureReading
 import com.zyfzsi.ninebotdash.core.telemetry.VehicleGearReading
+import com.zyfzsi.ninebotdash.core.telemetry.WeatherReading
 import com.zyfzsi.ninebotdash.renderer.*
 import com.zyfzsi.ninebotdash.renderer.generated.*
 import org.junit.Assert.assertEquals
@@ -385,7 +387,8 @@ class DashCanvasMathTest {
             assertEquals("$name must not draw web-style solidCards in Spec v3.3", 0, solidCardCount)
             assertEquals("$name must not draw web-style glassCards in Spec v3.3", 0, glassCardCount)
             assertEquals("$name must not draw bordered pills in Spec v3.3", 0, borderedPillCount)
-            assertTrue("$name TPMS font sizes must be enlarged yet subordinate (16..19pt): $tpmsSizes", tpmsSizes.size == 2 && tpmsSizes.all { it in 16.0..19.0 })
+            val tpmsRange = if (theme == DashboardTheme.RIDEDASH) 18.4..21.85 else 16.0..19.0
+            assertTrue("$name TPMS font sizes must follow the theme scale: $tpmsSizes", tpmsSizes.size == 2 && tpmsSizes.all { it in tpmsRange })
         }
 
         // Verify multi-screen topology auto-mirroring & idle navigation collapse on JVM
@@ -497,12 +500,53 @@ class DashCanvasMathTest {
     }
 
     @Test
+    fun rideDashPowerSourceDistinguishesEmptyPacketFromNoSource() {
+        assertTrue(rdHasPowerSource(TelemetrySnapshot(bleConnected = true, vehiclePowerWatts = null)))
+        assertTrue(rdHasPowerSource(TelemetrySnapshot(telemetrySource = TelemetrySource.EXTERNAL_CONTROLLER)))
+        assertTrue(rdHasPowerSource(TelemetrySnapshot(peakPowerWatts = 1100.0)))
+        assertFalse(rdHasPowerSource(TelemetrySnapshot(telemetrySource = TelemetrySource.GPS_IMU)))
+    }
+
+    @Test
+    fun rideDashNitroHazardSlantDiffersPerGear() {
+        val gears = listOf("A", "E", "D", "S", "4", "X1", "X2", "R", "N")
+        val slants = gears.map { rdNitroSlantK(it) }
+        assertTrue("every gear must be more slanted than 45°", slants.all { it > 1.0 })
+        assertEquals(gears.size.toLong(), slants.distinct().size.toLong())
+        assertEquals(1.34, rdNitroSlantK("1"), 1e-9)
+        assertEquals(1.50, rdNitroSlantK(""), 1e-9)
+    }
+
+    @Test
+    fun parkedFrameGateIncludesPowerStateAndWeatherTemperature() {
+        val gate = DashboardFrameGate()
+        val base = TelemetrySnapshot(
+            speedKmh = 0.0,
+            vehiclePowerWatts = 0.0,
+            vehicleMainPowerOn = true,
+            isSimulated = false,
+            timestampMs = 1_700_000_000_000L
+        )
+        assertTrue(gate.shouldSend(base, DashboardTheme.RIDEDASH, 10.0))
+        assertFalse(gate.shouldSend(base, DashboardTheme.RIDEDASH, 10.01))
+
+        val parked = base.copy(vehicleMainPowerOn = false)
+        assertTrue("P / power-off must emit immediately while parked", gate.shouldSend(parked, DashboardTheme.RIDEDASH, 10.02))
+        assertFalse(gate.shouldSend(parked, DashboardTheme.RIDEDASH, 10.03))
+
+        val weather = parked.copy(weather = WeatherReading(conditionText = "多云", temperatureC = 18.0))
+        assertTrue("temperature arrival must emit immediately while parked", gate.shouldSend(weather, DashboardTheme.RIDEDASH, 10.04))
+        val warmer = weather.copy(weather = weather.weather.copy(temperatureC = 19.0))
+        assertTrue("temperature change must invalidate the previous frame", gate.shouldSend(warmer, DashboardTheme.RIDEDASH, 10.05))
+    }
+
+    @Test
     fun pluggableNitroEffectDispatchAndActiveMixChannels() {
-        val customNitroThemes = setOf(DashboardTheme.FREEDOM, DashboardTheme.OUT_PROUD, DashboardTheme.SIX_STARS)
+        val customNitroThemes = setOf(DashboardTheme.FREEDOM, DashboardTheme.OUT_PROUD, DashboardTheme.SIX_STARS, DashboardTheme.RIDEDASH)
         for (theme in DashboardTheme.entries) {
             if (theme in customNitroThemes) {
                 assertTrue("${theme.rawValue} declares custom nitroEntry", theme.capabilities.hasCustomNitroEffect)
-                assertEquals(theme.rawValue, theme == DashboardTheme.FREEDOM, theme.capabilities.nitroOpaqueTakeover)
+                assertEquals(theme.rawValue, theme == DashboardTheme.FREEDOM || theme == DashboardTheme.RIDEDASH, theme.capabilities.nitroOpaqueTakeover)
             } else {
                 assertFalse("${theme.rawValue} without nitroEntry must default to built-in Nitro", theme.capabilities.hasCustomNitroEffect)
                 assertFalse(theme.capabilities.nitroOpaqueTakeover)
@@ -552,6 +596,37 @@ class DashCanvasMathTest {
         assertEquals(1.0, fxStatic.takeoverMix, 1e-6)
         assertTrue(shouldSkipBaseThemeForNitro(DashboardTheme.CYBER_SPORT, fxStatic))
         assertTrue(shouldSkipBaseThemeForNitro(DashboardTheme.FREEDOM, fxStatic))
+
+        // RIDE DASH：首个脉冲立即全亮，后续短脉冲之间保持，最后脉冲结束后再淡出。
+        val fxRide = NitroOverlayFXState()
+        val ridePulse = activeReading.copy(isFactorySource = true)
+        val rideIdle = ridePulse.copy(isActive = false, intensity = 0.0)
+        stepNitroOverlayFX(
+            fxRide,
+            TelemetrySnapshot(speedKmh = 30.0, vehiclePowerWatts = 1200.0, timestampMs = baseMs, nitro = ridePulse),
+            "ridedash"
+        )
+        assertEquals(1.0, fxRide.activeMix, 1e-6)
+        for (offset in listOf(100L, 600L, 1_100L, 2_100L, 2_600L)) {
+            stepNitroOverlayFX(
+                fxRide,
+                TelemetrySnapshot(speedKmh = 30.0, vehiclePowerWatts = 1200.0, timestampMs = baseMs + offset, nitro = rideIdle),
+                "ridedash"
+            )
+            assertEquals("pulse hold must stay fully visible at +$offset ms", 1.0, fxRide.activeMix, 1e-6)
+        }
+        stepNitroOverlayFX(
+            fxRide,
+            TelemetrySnapshot(speedKmh = 30.0, vehiclePowerWatts = 1200.0, timestampMs = baseMs + 3_300L, nitro = rideIdle),
+            "ridedash"
+        )
+        assertTrue("expired hold must begin fading", fxRide.activeMix < 1.0)
+        stepNitroOverlayFX(
+            fxRide,
+            TelemetrySnapshot(speedKmh = 30.0, vehiclePowerWatts = 1200.0, timestampMs = baseMs + 3_600L, nitro = rideIdle),
+            "ridedash"
+        )
+        assertEquals(0.0, fxRide.activeMix, 1e-6)
 
         // Verify dispatchGeneratedNitroEffect skips drawing when idle and draws default Nitro when active
         var drawOps = 0

@@ -94,6 +94,7 @@
 		E5692C1F0285FC6CEBFF2719 /* OutProudTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DEF61DF735338F5D2ECE485 /* OutProudTheme.swift */; };
 		05698CFF2B81802F570FF33A /* Papaya720Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 470E750A326702E70C0FA02A /* Papaya720Theme.swift */; };
 		DBDCA40D730120552D776D27 /* PocketArcadeTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 093FFAE6C9D8504D018ACE42 /* PocketArcadeTheme.swift */; };
+		AD8A154C03B411274588A9E8 /* RideDashTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 679D1A8F24499DD042C9F3FD /* RideDashTheme.swift */; };
 		BB87C4D68DDDA3740212D91A /* SixStarsTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 780DCDA027D1AE0986C7A62F /* SixStarsTheme.swift */; };
 		303D58C7BBC7ED0E786238A3 /* Studio4580012345Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = C33C5789066E95996E8B986F /* Studio4580012345Theme.swift */; };
 		F47E5AE6C3032CF79F1EEA9B /* WindlineTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 227A2D88DC28845EB68B6FA6 /* WindlineTheme.swift */; };
@@ -348,6 +349,7 @@
 		9DEF61DF735338F5D2ECE485 /* OutProudTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "OutProudTheme.swift"; path = "Sources/NinebotDashCore/Themes/Community/OutProudTheme.swift"; sourceTree = "<group>"; };
 		470E750A326702E70C0FA02A /* Papaya720Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "Papaya720Theme.swift"; path = "Sources/NinebotDashCore/Themes/Community/Papaya720Theme.swift"; sourceTree = "<group>"; };
 		093FFAE6C9D8504D018ACE42 /* PocketArcadeTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PocketArcadeTheme.swift"; path = "Sources/NinebotDashCore/Themes/Community/PocketArcadeTheme.swift"; sourceTree = "<group>"; };
+		679D1A8F24499DD042C9F3FD /* RideDashTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RideDashTheme.swift"; path = "Sources/NinebotDashCore/Themes/Community/RideDashTheme.swift"; sourceTree = "<group>"; };
 		780DCDA027D1AE0986C7A62F /* SixStarsTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SixStarsTheme.swift"; path = "Sources/NinebotDashCore/Themes/Community/SixStarsTheme.swift"; sourceTree = "<group>"; };
 		C33C5789066E95996E8B986F /* Studio4580012345Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "Studio4580012345Theme.swift"; path = "Sources/NinebotDashCore/Themes/Community/Studio4580012345Theme.swift"; sourceTree = "<group>"; };
 		227A2D88DC28845EB68B6FA6 /* WindlineTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "WindlineTheme.swift"; path = "Sources/NinebotDashCore/Themes/Community/WindlineTheme.swift"; sourceTree = "<group>"; };
@@ -623,6 +625,7 @@
 				9DEF61DF735338F5D2ECE485 /* OutProudTheme.swift */,
 				470E750A326702E70C0FA02A /* Papaya720Theme.swift */,
 				093FFAE6C9D8504D018ACE42 /* PocketArcadeTheme.swift */,
+				679D1A8F24499DD042C9F3FD /* RideDashTheme.swift */,
 				780DCDA027D1AE0986C7A62F /* SixStarsTheme.swift */,
 				C33C5789066E95996E8B986F /* Studio4580012345Theme.swift */,
 				227A2D88DC28845EB68B6FA6 /* WindlineTheme.swift */,
@@ -1073,6 +1076,7 @@
 				E5692C1F0285FC6CEBFF2719 /* OutProudTheme.swift in Sources */,
 				05698CFF2B81802F570FF33A /* Papaya720Theme.swift in Sources */,
 				DBDCA40D730120552D776D27 /* PocketArcadeTheme.swift in Sources */,
+				AD8A154C03B411274588A9E8 /* RideDashTheme.swift in Sources */,
 				BB87C4D68DDDA3740212D91A /* SixStarsTheme.swift in Sources */,
 				303D58C7BBC7ED0E786238A3 /* Studio4580012345Theme.swift in Sources */,
 				F47E5AE6C3032CF79F1EEA9B /* WindlineTheme.swift in Sources */,

@@ -41,6 +41,7 @@ fun dispatchGeneratedTheme(
         DashboardTheme.POCKET_ARCADE -> drawPocketArcadeTheme(canvas = canvas, powerFX = powerFX, reactiveFX = reactiveFX, s = s)
         DashboardTheme.COIN_OP -> drawCoinOpTheme(canvas = canvas, powerFX = powerFX, reactiveFX = reactiveFX, s = s)
         DashboardTheme.CHROMA_FLUX -> drawChromaFluxTheme(canvas = canvas, powerFX = powerFX, reactiveFX = reactiveFX, s = s)
+        DashboardTheme.RIDEDASH -> drawRideDashTheme(canvas = canvas, powerFX = powerFX, reactiveFX = reactiveFX, s = s)
         DashboardTheme.STUDIO_4580012345 -> drawStudio4580012345Theme(canvas = canvas, powerFX = powerFX, reactiveFX = reactiveFX, s = s)
         DashboardTheme.ASUKA -> drawAsukaTheme(canvas = canvas, powerFX = powerFX, reactiveFX = reactiveFX, s = s)
         DashboardTheme.HAJIMIAO -> drawHajimiaoTheme(canvas = canvas, powerFX = powerFX, reactiveFX = reactiveFX, s = s)
@@ -56,6 +57,7 @@ fun shouldSkipBaseThemeForNitro(
     theme: DashboardTheme,
     nitroFX: NitroOverlayFXState
 ): Boolean {
+    if (theme == DashboardTheme.RIDEDASH) return nitroFX.activeMix >= 0.62
     if (!theme.capabilities.hasCustomNitroEffect) {
         return defaultNitroEffectIsFullyOpaque(nitroFX)
     }
@@ -103,6 +105,7 @@ fun dispatchGeneratedNitroEffect(
         DashboardTheme.POCKET_ARCADE -> drawDefaultNitroEffect(canvas = canvas, ctx = ctx)
         DashboardTheme.COIN_OP -> drawDefaultNitroEffect(canvas = canvas, ctx = ctx)
         DashboardTheme.CHROMA_FLUX -> drawDefaultNitroEffect(canvas = canvas, ctx = ctx)
+        DashboardTheme.RIDEDASH -> drawRideDashNitroEffect(canvas = canvas, ctx = ctx)
         DashboardTheme.STUDIO_4580012345 -> drawDefaultNitroEffect(canvas = canvas, ctx = ctx)
         DashboardTheme.ASUKA -> drawDefaultNitroEffect(canvas = canvas, ctx = ctx)
         DashboardTheme.HAJIMIAO -> drawDefaultNitroEffect(canvas = canvas, ctx = ctx)

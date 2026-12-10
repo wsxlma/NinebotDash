@@ -102,6 +102,46 @@ object AmapWeather {
     }
 }
 
+/** Open-Meteo current-weather parser used as a no-key real-temperature fallback when Amap is unavailable. */
+object OpenMeteoWeather {
+    data class Live(val conditionText: String, val temperatureC: Double)
+
+    fun conditionText(code: Int): String = when (code) {
+        0 -> "晴"
+        1 -> "大致晴朗"
+        2 -> "局部多云"
+        3 -> "阴"
+        45, 48 -> "雾"
+        51, 53, 55, 56, 57 -> "毛毛雨"
+        61, 63, 65, 66, 67 -> "雨"
+        71, 73, 75, 77 -> "雪"
+        80, 81, 82 -> "阵雨"
+        85, 86 -> "阵雪"
+        95 -> "雷暴"
+        96, 99 -> "雷暴冰雹"
+        else -> ""
+    }
+
+    fun parseLive(jsonText: String): Live? {
+        val root = AmapWebServiceClient.parseJsonObject(jsonText)
+        val current = root["current"] as? Map<*, *> ?: return null
+        val rawTemp = current["temperature_2m"]
+        val temp = when (rawTemp) {
+            is Number -> rawTemp.toDouble()
+            is String -> rawTemp.toDoubleOrNull()
+            else -> null
+        }
+        if (temp == null || !temp.isFinite() || temp <= -80.0 || temp >= 70.0) return null
+        val rawCode = current["weather_code"]
+        val code = when (rawCode) {
+            is Number -> rawCode.toInt()
+            is String -> rawCode.toIntOrNull() ?: -1
+            else -> -1
+        }
+        return Live(conditionText(code), temp)
+    }
+}
+
 /**
  * Stateful refresher. Not thread-safe by itself: call [needsRefresh] from the render loop and
  * [refreshBlocking] from ONE background worker at a time; [current] is safe to read anywhere.
