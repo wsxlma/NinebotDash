@@ -1363,6 +1363,9 @@ public final class NinebotStreamer {
         publishStats()
     }
 
+    /// A/B switch for P3 keyframe deferral.
+    static let idrDeferralEnabled = false
+
     private func shouldForceKeyframeOnQueue(at now: Double) -> Bool {
         if !lastKeyframeTime.isFinite {
             return true
@@ -1388,7 +1391,8 @@ public final class NinebotStreamer {
 
         // P3 — move the scheduled IDR off a high-motion burst instead of stacking on it.
         // Deferring is bounded to 8 frames (~0.53 s at 15 FPS) so the GOP can never run away.
-        if keyframeDeferralCount < 8, shouldDeferIDROnBusyFrameOnQueue() {
+        // A/B probe: set to false to restore the unconditional 1.5 s keyframe cadence.
+        if Self.idrDeferralEnabled, keyframeDeferralCount < 8, shouldDeferIDROnBusyFrameOnQueue() {
             keyframeDeferralCount += 1
             keyframeDeferrals += 1
             lock.withLock { currentStats.keyframeDeferrals = keyframeDeferrals }
