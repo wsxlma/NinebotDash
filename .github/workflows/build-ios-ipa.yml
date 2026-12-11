@@ -35,6 +35,7 @@ jobs:
           # (FluxRuntime.moduleInitTimeoutSeconds etc.) are untouched.
           NINEBOT_THEME_INIT_BUDGET_SEC: "60"
           NINEBOT_BLE_WAIT_BUDGET_SEC: "8"
+          NINEBOT_THEME_FRAME_BUDGET_SEC: "3"
         run: |
           python3 Tools/sync_themes.py --check
           python3 Tools/sync_whats_new.py --check

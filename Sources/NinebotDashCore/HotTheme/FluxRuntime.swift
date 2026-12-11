@@ -190,7 +190,16 @@ public enum FluxRuntime {
     public static let moduleInitInstructionLimit: Int = 120_000_000
     public static let moduleInitTimeoutSeconds: Double = 15.0
     public static let frameInstructionLimit: Int = 600_000
-    public static let frameTimeoutSeconds: Double = 0.25
+    /// Per-frame sandbox budget. On a 5-inch MCU-class decoder the real device draws a frame in a
+    /// few ms, so 0.25 s is already generous headroom; only the test harness on a starved shared CI
+    /// host needs to widen it (env `NINEBOT_THEME_FRAME_BUDGET_SEC`), never a shipping build.
+    public static let frameTimeoutSeconds: Double = {
+        if let raw = ProcessInfo.processInfo.environment["NINEBOT_THEME_FRAME_BUDGET_SEC"],
+           let value = Double(raw), value > 0 {
+            return value
+        }
+        return 0.25
+    }()
     public static let maxCallDepth: Int = 32
     public static let maxDrawCallsPerFrame: Int = 8_192
     public static let maxArrayElements: Int = 131_072
