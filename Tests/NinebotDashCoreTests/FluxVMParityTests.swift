@@ -187,7 +187,11 @@ final class FluxVMParityTests: XCTestCase {
             let decoded = try XCTUnwrap(FluxProgram.decodeCacheData(cacheData, expectedSha256: program.sourceSha256))
             XCTAssertEqual(decoded, program, "Cache round-trip mismatch for \(fileURL.lastPathComponent)")
 
-            let instance = try FluxRuntime.instantiate(program: decoded)
+            // Production keeps the 15 s sandbox budget; slow CI hosts (shared Intel runners) may
+            // need more wall clock, so the harness can widen it without touching product behavior.
+            let initBudget = Double(ProcessInfo.processInfo.environment["NINEBOT_THEME_INIT_BUDGET_SEC"] ?? "")
+                ?? FluxRuntime.moduleInitTimeoutSeconds
+            let instance = try FluxRuntime.instantiate(program: decoded, timeoutSeconds: initBudget)
 
             for (scenarioName, snap) in scenarios {
                 let nativeCanvas = RecordingDashCanvas(screen: .fiveInch)

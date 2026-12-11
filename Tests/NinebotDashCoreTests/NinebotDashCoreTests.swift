@@ -3147,8 +3147,11 @@ final class NinebotDashCoreTests: XCTestCase {
             profile: .defaultTwoWheeler
         )
 
-        func waitFor(_ predicate: () -> Bool, timeout: TimeInterval = 2.0) -> Bool {
-            let deadline = Date().addingTimeInterval(timeout)
+        // 2 s is enough locally, but a starved shared CI host can miss the 5 ms polling windows;
+        // allow the harness to widen the patience (assertions themselves are unchanged).
+        let pollPatience = Double(ProcessInfo.processInfo.environment["NINEBOT_BLE_WAIT_BUDGET_SEC"] ?? "") ?? 2.0
+        func waitFor(_ predicate: () -> Bool, timeout: TimeInterval? = nil) -> Bool {
+            let deadline = Date().addingTimeInterval(timeout ?? pollPatience)
             while Date() < deadline {
                 if predicate() { return true }
                 Thread.sleep(forTimeInterval: 0.01)

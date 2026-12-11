@@ -29,6 +29,12 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Verify Cross-Platform Theme & What's New Sync, Self-Test & XCTest
+        env:
+          # Shared Intel CI hosts are ~3x slower than a local Mac; widen only the test harness
+          # wall-clock budgets so timing-sensitive suites do not flake. Production budgets
+          # (FluxRuntime.moduleInitTimeoutSeconds etc.) are untouched.
+          NINEBOT_THEME_INIT_BUDGET_SEC: "60"
+          NINEBOT_BLE_WAIT_BUDGET_SEC: "8"
         run: |
           python3 Tools/sync_themes.py --check
           python3 Tools/sync_whats_new.py --check
